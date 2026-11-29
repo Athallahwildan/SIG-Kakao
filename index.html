@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Kesesuaian Lahan Kakao &amp; Aksesibilitas Kebun — Kabupaten Pesawaran</title>
+  <meta
+    name="description"
+    content="Aplikasi WebGIS Sistem Pendukung Keputusan (DSS) Kesesuaian Lahan Kakao dan Aksesibilitas Kebun ke Pengepul di Kabupaten Pesawaran, Provinsi Lampung — Kelompok IK-02, S1 Ilmu Komputer, Universitas Lampung."
+  />
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Leaflet.js CSS (CDN) -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- TOP HEADER BAR -->
+  <header class="app-header">
+    <div class="header-left">
+      <button id="btnToggleLeft" class="icon-btn" title="Buka/Tutup Panel Kontrol" aria-label="Toggle Panel Kontrol">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M14 2C8.8 2 5 6.8 5 12.2C5 18.6 11.4 24.4 13.3 25.9C13.7 26.2 14.3 26.2 14.7 25.9C16.6 24.4 23 18.6 23 12.2C23 6.8 19.2 2 14 2Z" fill="#74C69D" fill-opacity="0.24" stroke="#95D5B2" stroke-width="1.8"/>
+            <ellipse cx="14" cy="12" rx="4.2" ry="6.2" fill="#E9C46A" stroke="#FFF" stroke-width="1.3"/>
+            <line x1="14" y1="6.4" x2="14" y2="17.6" stroke="#8D5524" stroke-width="1.2"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>WebGIS Kakao Pesawaran</h1>
+          <p>Kesesuaian Lahan &amp; Aksesibilitas Pengepul · <span>Kelompok IK-02 (Ilmu Komputer Unila)</span></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div class="status-pills">
+        <span id="badgeDbStatus" class="status-pill is-fallback" title="Status koneksi database Supabase">
+          <i class="dot"></i> DB: Simulasi Lokal
+        </span>
+        <span id="badgeGeoStatus" class="status-pill is-fallback" title="Status sumber file GeoJSON di folder /data">
+          <i class="dot"></i> Spasial: Simulasi
+        </span>
+      </div>
+
+      <button id="btnResetMapView" class="btn-header" title="Kembalikan tampilan peta ke seluruh Kab. Pesawaran">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+        <span>Reset Peta</span>
+      </button>
+
+      <button id="btnOpenSettings" class="btn-header btn-header-accent" title="Konfigurasi Supabase & Informasi Sumber Data">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Supabase &amp; Data</span>
+      </button>
+
+      <button id="btnToggleRight" class="icon-btn" title="Buka/Tutup Panel Analitik & DSS" aria-label="Toggle Panel Analitik">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <line x1="15" y1="3" x2="15" y2="21"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="app-workspace">
+    <!-- LEFT SIDEBAR: CONTROL, ANALYSIS & DATA INPUT -->
+    <aside id="leftSidebar" class="sidebar sidebar-left">
+      <div class="sidebar-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="tabLayers" role="tab" aria-selected="true">Peta &amp; Layer</button>
+        <button class="tab-btn" data-tab="tabAnalysis" role="tab" aria-selected="false">Analisis</button>
+        <button class="tab-btn" data-tab="tabInput" role="tab" aria-selected="false">Input Data</button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- TAB 1: PRODUK PETA (P1-P5), BASEMAP & OVERLAY -->
+        <section id="tabLayers" class="tab-panel active">
+          <div class="panel-block">
+            <div class="block-title">Produk Peta Analitik (P1 – P5)</div>
+            <div class="product-list" id="productSelector">
+              <label class="product-card active" data-product="P1">
+                <input type="radio" name="mapProduct" value="P1" checked />
+                <span class="prod-code">P1</span>
+                <div class="prod-meta">
+                  <strong>Kesesuaian Lahan Kakao</strong>
+                  <small>Weighted Overlay Lereng · Elevasi · Hujan</small>
+                </div>
+              </label>
+
+              <label class="product-card" data-product="P2">
+                <input type="radio" name="mapProduct" value="P2" />
+                <span class="prod-code">P2</span>
+                <div class="prod-meta">
+                  <strong>Dinamika Curah Hujan CHIRPS</strong>
+                  <small>Animasi 20 Periode (2025-04 s.d. 2026-11)</small>
+                </div>
+              </label>
+
+              <label class="product-card" data-product="P3">
+                <input type="radio" name="mapProduct" value="P3" />
+                <span class="prod-code">P3</span>
+                <div class="prod-meta">
+                  <strong>Aksesibilitas Kebun &amp; Routing</strong>
+                  <small>Turf.js Nearest Point + OSRM Jalan Nyata</small>
+                </div>
+              </label>
+
+              <label class="product-card" data-product="P4">
+                <input type="radio" name="mapProduct" value="P4" />
+                <span class="prod-code">P4</span>
+                <div class="prod-meta">
+                  <strong>Zona Layanan Pengepul (Buffer)</strong>
+                  <small>Multi-Ring Buffer Turf.js &amp; Deteksi Blankspot</small>
+                </div>
+              </label>
+
+              <label class="product-card" data-product="P5">
+                <input type="radio" name="mapProduct" value="P5" />
+                <span class="prod-code">P5</span>
+                <div class="prod-meta">
+                  <strong>Prioritas Intervensi DSS</strong>
+                  <small>Matriks Lahan Sesuai × Hambatan Akses</small>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel-block">
+            <div class="block-title">Peta Dasar (3 Basemap)</div>
+            <div class="segmented-3" id="basemapSelector">
+              <button type="button" class="seg-btn active" data-basemap="positron">Positron</button>
+              <button type="button" class="seg-btn" data-basemap="osm">OSM</button>
+              <button type="button" class="seg-btn" data-basemap="satellite">Satelit</button>
+            </div>
+          </div>
+
+          <div class="panel-block">
+            <div class="block-title">Layer Vektor &amp; Overlay</div>
+            <div class="toggle-list">
+              <label class="toggle-item">
+                <input type="checkbox" id="chkLayerKecamatan" checked />
+                <span>Poligon 11 Kecamatan Pesawaran</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkLayerLabels" checked />
+                <span>Label Nama Kecamatan</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkLayerJalan" checked />
+                <span>Jaringan Jalan Utama</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkLayerKebun" checked />
+                <span>Sentra Kebun Kakao (<span id="countKebunBadge">22</span>)</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkLayerPengepul" checked />
+                <span>Titik Pengepul &amp; Koperasi (<span id="countPengepulBadge">15</span>)</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkLayerBuffer" />
+                <span>Zona Buffer Pengepul (Turf.js)</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkLayerSpider" />
+                <span>Garis Koneksi Pengepul Terdekat</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: PARAMETER ANALISIS (WEIGHTED OVERLAY, BUFFER, OSRM ROUTING) -->
+        <section id="tabAnalysis" class="tab-panel">
+          <div class="panel-block">
+            <div class="block-header-row">
+              <div class="block-title">Bobot Weighted Overlay (P1)</div>
+              <button type="button" id="btnResetWeights" class="link-btn">Reset Default</button>
+            </div>
+            <p class="helper-text">
+              Sesuaikan prioritas faktor biofisik kakao. Sistem menormalisasi bobot secara otomatis (total = 100%).
+            </p>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Kemiringan Lereng (%)</span>
+                <strong id="valWeightLereng">35%</strong>
+              </div>
+              <input type="range" id="rngWeightLereng" min="5" max="80" step="5" value="35" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Elevasi / Ketinggian (mdpl)</span>
+                <strong id="valWeightElevasi">30%</strong>
+              </div>
+              <input type="range" id="rngWeightElevasi" min="5" max="80" step="5" value="30" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Curah Hujan CHIRPS (mm/bln)</span>
+                <strong id="valWeightHujan">35%</strong>
+              </div>
+              <input type="range" id="rngWeightHujan" min="5" max="80" step="5" value="35" />
+            </div>
+
+            <div class="weight-summary-bar" id="weightEffectiveSummary">
+              Bobot efektif: Lereng 35% · Elevasi 30% · Hujan 35%
+            </div>
+
+            <div class="field-group" style="margin-top: 10px;">
+              <label for="selRainfallMode">Sumber Hujan untuk P1</label>
+              <select id="selRainfallMode" class="form-control">
+                <option value="selected" selected>Bulan Aktif Time Slider (Dinamis)</option>
+                <option value="annual_avg">Rata-Rata 20 Periode CHIRPS (Statis)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="panel-block">
+            <div class="block-title">Radius Zona Layanan Buffer (P4)</div>
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Buffer Inti (Optimal)</span>
+                <strong id="valBufferInner">3.5 km</strong>
+              </div>
+              <input type="range" id="rngBufferInner" min="1.5" max="6" step="0.5" value="3.5" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>Buffer Layanan Luar</span>
+                <strong id="valBufferOuter">7.5 km</strong>
+              </div>
+              <input type="range" id="rngBufferOuter" min="4" max="15" step="0.5" value="7.5" />
+            </div>
+          </div>
+
+          <div class="panel-block">
+            <div class="block-title">Simulasi Routing Jalan Nyata (OSRM)</div>
+            <p class="helper-text">
+              Pilih sentra kebun untuk menghitung rute jalan nyata menuju pengepul terdekat via OSRM API (otomatis fallback ke Turf.js jika offline).
+            </p>
+            <div class="field-group">
+              <label for="selRouteKebun">Pilih Sentra Kebun Kakao</label>
+              <select id="selRouteKebun" class="form-control"></select>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btnCalcSelectedRoute" class="btn-primary">Hitung Rute OSRM</button>
+              <button type="button" id="btnClearRoute" class="btn-secondary">Hapus Rute</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: INPUT DATA (FORM DEMO PENGEPUL + UPLOAD CSV CHIRPS) -->
+        <section id="tabInput" class="tab-panel">
+          <div class="panel-block">
+            <div class="block-title">Form Demo: Tambah Titik Pengepul</div>
+            <p class="helper-text">
+              Simulasikan penambahan koperasi/pengepul baru untuk melihat dampaknya pada cakupan buffer (P4) dan prioritas DSS (P5).
+            </p>
+            <form id="formAddPengepul" class="compact-form">
+              <div class="field-group">
+                <label for="inpPgNama">Nama Pengepul / Koperasi *</label>
+                <input type="text" id="inpPgNama" class="form-control" placeholder="cth: Koperasi Kakao Punduh Maju" required />
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label for="inpPgJenis">Jenis</label>
+                  <select id="inpPgJenis" class="form-control">
+                    <option value="Koperasi">Koperasi</option>
+                    <option value="Pengepul Besar">Pengepul Besar</option>
+                    <option value="Pedagang Pengumpul">Pedagang Pengumpul</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="inpPgKecamatan">Kecamatan</label>
+                  <select id="inpPgKecamatan" class="form-control"></select>
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label for="inpPgKapasitas">Kapasitas (ton/bln)</label>
+                  <input type="number" id="inpPgKapasitas" class="form-control" value="35" min="1" max="500" />
+                </div>
+                <div class="field-group">
+                  <label for="inpPgHarga">Harga (Rp/kg)</label>
+                  <input type="number" id="inpPgHarga" class="form-control" value="52000" min="10000" step="500" />
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label for="inpPgLat">Lintang (Lat) *</label>
+                  <input type="number" id="inpPgLat" class="form-control mono" step="0.0001" value="-5.7850" required />
+                </div>
+                <div class="field-group">
+                  <label for="inpPgLng">Bujur (Lng) *</label>
+                  <input type="number" id="inpPgLng" class="form-control mono" step="0.0001" value="105.0850" required />
+                </div>
+              </div>
+
+              <button type="button" id="btnPickCoord" class="btn-outline-map">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                  <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+                <span>Pilih Koordinat Langsung di Peta</span>
+              </button>
+
+              <button type="submit" id="btnSubmitPengepul" class="btn-primary full-width">
+                Simpan Titik Pengepul
+              </button>
+            </form>
+          </div>
+
+          <div class="panel-block">
+            <div class="block-header-row">
+              <div class="block-title">Upload CSV Curah Hujan CHIRPS</div>
+              <button type="button" id="btnDownloadCsvTemplate" class="link-btn">Unduh Template</button>
+            </div>
+            <p class="helper-text">
+              Format kolom wajib: <code>nama_kecamatan,periode,curah_hujan_mm</code> (opsional: <code>kode_kec</code>). Data akan di-upsert ke Supabase / mode lokal.
+            </p>
+            <div class="csv-upload-box">
+              <input type="file" id="inpCsvFile" accept=".csv,text/csv" />
+              <div id="csvPreviewStatus" class="csv-status">Belum ada berkas CSV dipilih.</div>
+            </div>
+            <button type="button" id="btnUploadCsv" class="btn-primary full-width" disabled>
+              Proses &amp; Upsert Data CHIRPS
+            </button>
+          </div>
+
+          <div class="panel-block">
+            <button type="button" id="btnResetDemoData" class="btn-danger-ghost full-width">
+              Reset Data Demo Lokal (Pengepul &amp; CSV)
+            </button>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- CENTER INTERACTIVE MAP CANVAS -->
+    <main class="map-stage">
+      <div id="map" aria-label="Peta WebGIS Kabupaten Pesawaran"></div>
+
+      <!-- FLOATING PRODUCT HEADER BADGE (TOP-LEFT MAP) -->
+      <div class="map-floating-banner">
+        <span id="bannerProdCode" class="banner-code">P1</span>
+        <div class="banner-info">
+          <strong id="bannerProdTitle">Kesesuaian Lahan Kakao</strong>
+          <span id="bannerProdSubtitle">Weighted Overlay (Lereng + Elevasi + Curah Hujan CHIRPS)</span>
+        </div>
+      </div>
+
+      <!-- PICKER MODE TOAST BANNER -->
+      <div id="pickerModeBanner" class="picker-banner hidden">
+        <span>Mode Pilih Koordinat Aktif — Klik lokasi mana saja di peta Kabupaten Pesawaran</span>
+        <button type="button" id="btnCancelPicker">Batal</button>
+      </div>
+
+      <!-- LIVE CURSOR COORDINATES PILL -->
+      <div class="coord-readout" id="coordReadout">
+        WGS 84 · Lat: -5.4850, Lng: 105.1250
+      </div>
+
+      <!-- FLOATING CHIRPS TIME-SERIES CONTROLLER (BOTTOM-CENTER) -->
+      <div class="time-controller" id="timeController">
+        <button type="button" id="btnPlayPause" class="time-play-btn" title="Putar/Jeda Animasi Curah Hujan CHIRPS" aria-label="Play/Pause Animasi">
+          <svg id="iconPlay" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+          <svg id="iconPause" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16"></rect>
+            <rect x="14" y="4" width="4" height="16"></rect>
+          </svg>
+        </button>
+
+        <div class="time-slider-wrap">
+          <div class="time-meta-row">
+            <span class="time-label">CHIRPS Bulanan</span>
+            <strong id="lblActivePeriod" class="time-period-badge">2026-11 · Nov 2026</strong>
+          </div>
+          <input type="range" id="rngTimeSlider" min="0" max="19" step="1" value="19" aria-label="Pilih periode curah hujan CHIRPS" />
+        </div>
+
+        <button type="button" id="btnAnimSpeed" class="time-speed-btn" title="Ubah kecepatan animasi">1x</button>
+      </div>
+    </main>
+
+    <!-- RIGHT DRAWER: KPI, INSPECTOR, CHART.JS & DSS RECOMMENDATIONS -->
+    <aside id="rightSidebar" class="sidebar sidebar-right">
+      <div class="sidebar-scroll">
+        <!-- KPI SUMMARY CARDS -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Kecamatan S1/S2</span>
+            <strong id="kpiSuitability" class="kpi-value">0 / 11</strong>
+            <small id="kpiSuitabilitySub">Lahan potensial kakao</small>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Rerata Hujan Aktif</span>
+            <strong id="kpiRainfall" class="kpi-value">0 mm</strong>
+            <small id="kpiRainfallSub">CHIRPS Kab. Pesawaran</small>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Rerata Jarak Kebun</span>
+            <strong id="kpiDistance" class="kpi-value">0 km</strong>
+            <small id="kpiDistanceSub">Ke pengepul terdekat</small>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Cakupan Buffer</span>
+            <strong id="kpiCoverage" class="kpi-value">0%</strong>
+            <small id="kpiCoverageSub">Sentra dalam layanan</small>
+          </div>
+        </div>
+
+        <!-- FEATURE INSPECTOR CARD -->
+        <div class="panel-block inspector-block">
+          <div class="block-header-row">
+            <div class="block-title">Inspeksi Fitur &amp; Rute</div>
+            <span id="inspectorBadge" class="mini-badge">Kabupaten</span>
+          </div>
+          <div id="inspectorContent" class="inspector-body">
+            <p class="inspector-placeholder">
+              Klik <strong>poligon kecamatan</strong>, <strong>titik sentra kebun kakao</strong>, atau <strong>titik pengepul</strong> pada peta untuk melihat detail biofisik dan menghitung rute jalan nyata OSRM.
+            </p>
+          </div>
+        </div>
+
+        <!-- CHART.JS RAINFALL TREND -->
+        <div class="panel-block chart-block">
+          <div class="block-header-row">
+            <div class="block-title">Tren Curah Hujan CHIRPS</div>
+            <select id="selChartKecamatan" class="chart-select" aria-label="Pilih kecamatan pembanding grafik">
+              <option value="">Rata-Rata Kabupaten</option>
+            </select>
+          </div>
+          <div class="chart-zone-note">
+            <i class="zone-swatch"></i> Zona optimal kakao: <strong>150–250 mm/bln</strong> · Garis putus = bulan aktif
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="rainfallChart"></canvas>
+          </div>
+        </div>
+
+        <!-- DSS RECOMMENDATIONS BY STAKEHOLDER -->
+        <div class="panel-block dss-block">
+          <div class="block-title">Rekomendasi DSS (P5 · 11 Kecamatan)</div>
+          <div class="dss-filter-pills" id="dssRoleFilter">
+            <button type="button" class="pill-btn active" data-role="all">Semua</button>
+            <button type="button" class="pill-btn" data-role="disbun">Disbun</button>
+            <button type="button" class="pill-btn" data-role="pupr">PUPR</button>
+            <button type="button" class="pill-btn" data-role="koperasi">Koperasi</button>
+          </div>
+          <div id="dssPriorityList" class="dss-list"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MODAL: PENGATURAN SUPABASE & STATUS DATA -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalTitle">Koneksi Supabase &amp; Sumber Data Spasial</h2>
+          <p>Aplikasi berjalan 100% normal tanpa konfigurasi dan langsung beralih ke data asli saat diisi.</p>
+        </div>
+        <button type="button" id="btnCloseSettings" class="icon-btn-dark" aria-label="Tutup">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="source-status-grid" id="dataSourcesSummary"></div>
+
+        <form id="formSupabaseConfig" class="compact-form" style="margin-top: 14px;">
+          <div class="field-group">
+            <label for="inpSbUrl">SUPABASE_URL</label>
+            <input type="url" id="inpSbUrl" class="form-control mono" placeholder="https://your-project-ref.supabase.co" />
+          </div>
+          <div class="field-group">
+            <label for="inpSbKey">SUPABASE_ANON_KEY</label>
+            <input type="password" id="inpSbKey" class="form-control mono" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+          </div>
+          <p class="helper-text">
+            Biarkan kosong untuk tetap menggunakan <strong>Mode Fallback Lokal</strong>. Anda juga bisa mengaturnya permanen di <code>js/config.js</code>. Jalankan <code>supabase/schema.sql</code> di SQL Editor Supabase sebelum menghubungkan.
+          </p>
+          <div class="btn-row" style="margin-top: 10px;">
+            <button type="submit" class="btn-primary">Simpan &amp; Hubungkan Ulang</button>
+            <button type="button" id="btnClearSbConfig" class="btn-secondary">Gunakan Mode Simulasi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- CDN LIBRARIES -->
+  <!-- Leaflet.js -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <!-- Turf.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Main ES Module Entry Point -->
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

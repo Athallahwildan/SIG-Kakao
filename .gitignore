@@ -1,0 +1,14 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Environment / local secrets (jika ditambahkan kemudian)
+.env
+.env.local
+
+# Logs
+*.log
+npm-debug.log*
