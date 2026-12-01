@@ -771,6 +771,137 @@ input[type='range'] {
   color: var(--text-muted);
 }
 
+/* QGIS / SHP data slots */
+.qgis-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qgis-slot-card {
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qgis-slot-card.is-loaded {
+  background: var(--bg-active-soft);
+  border-style: solid;
+  border-color: #a7d5bc;
+}
+
+.qgis-slot-card.is-error {
+  background: #fef2f2;
+  border-style: solid;
+  border-color: #fca5a5;
+}
+
+.qgis-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qgis-slot-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.qgis-slot-geom {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+}
+
+.qgis-slot-path {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.qgis-slot-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--brand-accent-ink);
+  overflow-wrap: anywhere;
+}
+
+.qgis-slot-card.is-loaded .qgis-slot-status {
+  color: #166534;
+}
+
+.qgis-slot-card.is-error .qgis-slot-status {
+  color: #991b1b;
+}
+
+.qgis-slot-card.is-loading .qgis-slot-status {
+  color: var(--brand-primary);
+}
+
+.qgis-slot-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.qgis-pick-btn {
+  flex: 1;
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-family: inherit;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.qgis-pick-btn:hover:not(:disabled) {
+  background: var(--bg-active-soft);
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+}
+
+.qgis-clear-btn {
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid #fca5a5;
+  background: var(--bg-surface);
+  color: #991b1b;
+  font-family: inherit;
+  transition: background-color 0.14s ease;
+}
+
+.qgis-clear-btn:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
 /* Center map canvas and docked time bar */
 .map-stage {
   flex: 1;
@@ -1746,6 +1877,8 @@ input[type='range'] {
   .btn-secondary,
   .btn-outline-map,
   .btn-danger-ghost,
+  .qgis-pick-btn,
+  .qgis-clear-btn,
   .time-play-btn,
   .time-speed-btn {
     min-height: 44px;

@@ -1,0 +1,13 @@
+{
+  "type": "FeatureCollection",
+  "name": "layer_tambahan",
+  "_slot": {
+    "status": "kosong",
+    "deskripsi": "Slot opsional untuk layer SHP/GeoJSON tambahan dari QGIS (misalnya batas desa, sungai, tutupan lahan, atau kontur) dalam EPSG:4326.",
+    "geometri": "Point | LineString | Polygon",
+    "crs": "EPSG:4326",
+    "atribut_wajib": [],
+    "atribut_opsional": ["nama", "keterangan", "kelas"]
+  },
+  "features": []
+}

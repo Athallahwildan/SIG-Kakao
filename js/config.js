@@ -43,7 +43,55 @@ export const DATA_PATHS = {
   kebunKakao: './data/kebun_kakao.geojson',
   jalan: './data/jalan_pesawaran.geojson',
   pengepul: './data/pengepul.geojson',
+  layerTambahan: './data/layer_tambahan.geojson',
 };
+
+/**
+ * Definisi 5 slot layer QGIS (SHP .zip / GeoJSON EPSG:4326)
+ * Memudahkan tim menautkan hasil ekspor QGIS secara bertahap.
+ */
+export const QGIS_SLOT_DEFS = [
+  {
+    key: 'kecamatan',
+    label: 'Batas Kecamatan',
+    geometryLabel: 'Polygon',
+    filePath: 'data/kecamatan.geojson',
+    expectedTypes: ['Polygon', 'MultiPolygon'],
+    requiredHint: 'nama_kecamatan / NAMOBJ, lereng_persen, elevasi_mdpl',
+  },
+  {
+    key: 'kebun',
+    label: 'Sentra Kebun Kakao',
+    geometryLabel: 'Point',
+    filePath: 'data/kebun_kakao.geojson',
+    expectedTypes: ['Point', 'MultiPoint', 'Polygon', 'MultiPolygon'],
+    requiredHint: 'nama, kecamatan (poligon otomatis diambil centroid)',
+  },
+  {
+    key: 'jalan',
+    label: 'Jaringan Jalan',
+    geometryLabel: 'LineString',
+    filePath: 'data/jalan_pesawaran.geojson',
+    expectedTypes: ['LineString', 'MultiLineString'],
+    requiredHint: 'nama, kelas / REMARK, kondisi (opsional)',
+  },
+  {
+    key: 'pengepul',
+    label: 'Titik Pengepul',
+    geometryLabel: 'Point',
+    filePath: 'data/pengepul.geojson',
+    expectedTypes: ['Point', 'MultiPoint'],
+    requiredHint: 'nama, kecamatan, kapasitas_ton_bln, harga_per_kg',
+  },
+  {
+    key: 'layerTambahan',
+    label: 'Layer Tambahan QGIS',
+    geometryLabel: 'Bebas',
+    filePath: 'data/layer_tambahan.geojson',
+    expectedTypes: [],
+    requiredHint: 'Opsional: batas desa, sungai, tutupan lahan, kontur',
+  },
+];
 
 /**
  * Endpoint OSRM Public API untuk routing jalan nyata (driving profile).

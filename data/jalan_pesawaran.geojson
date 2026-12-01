@@ -1,0 +1,13 @@
+{
+  "type": "FeatureCollection",
+  "name": "jalan_pesawaran",
+  "_slot": {
+    "status": "kosong",
+    "deskripsi": "Slot jaringan jalan Kabupaten Pesawaran hasil ekspor QGIS (EPSG:4326). Disarankan Simplify 0.0001 derajat agar ringan di browser.",
+    "geometri": "LineString | MultiLineString",
+    "crs": "EPSG:4326",
+    "atribut_wajib": [],
+    "atribut_opsional": ["nama", "kelas", "kondisi"]
+  },
+  "features": []
+}

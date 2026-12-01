@@ -1,0 +1,272 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - button "Toggle Panel Kontrol" [expanded] [ref=e4] [cursor=pointer]
+      - generic [ref=e7]:
+        - heading "WebGIS Kakao Pesawaran" [level=1] [ref=e8]
+        - generic [ref=e9]: DSS Lahan & Akses Pengepul
+    - generic [ref=e10]:
+      - button "Reset Peta" [ref=e11] [cursor=pointer]
+      - button "Sumber Data" [ref=e12] [cursor=pointer]
+      - button "Toggle Panel Analitik" [expanded] [ref=e13] [cursor=pointer]
+  - generic [ref=e16]:
+    - complementary "Panel Kontrol Peta dan Analisis" [ref=e17]:
+      - tablist "Menu Kontrol" [ref=e18]:
+        - tab "Peta" [selected] [ref=e19] [cursor=pointer]
+        - tab "Analisis" [ref=e20] [cursor=pointer]
+        - tab "Input" [ref=e21] [cursor=pointer]
+      - tabpanel [ref=e23]:
+        - generic [ref=e24]:
+          - heading "Produk Peta (P1 - P5)" [level=2] [ref=e25]
+          - radiogroup "Pilih produk peta analitik" [ref=e26]:
+            - generic [ref=e27] [cursor=pointer]:
+              - radio "P1 Kesesuaian Lahan Kakao Weighted overlay lereng, elevasi, hujan" [checked] [ref=e28]
+              - generic [ref=e29]: P1
+              - generic [ref=e30]:
+                - strong [ref=e31]: Kesesuaian Lahan Kakao
+                - generic [ref=e32]: Weighted overlay lereng, elevasi, hujan
+            - generic [ref=e33] [cursor=pointer]:
+              - radio "P2 Dinamika Hujan CHIRPS 20 periode (2025-04 s.d. 2026-11)" [ref=e34]
+              - generic [ref=e35]: P2
+              - generic [ref=e36]:
+                - strong [ref=e37]: Dinamika Hujan CHIRPS
+                - generic [ref=e38]: 20 periode (2025-04 s.d. 2026-11)
+            - generic [ref=e39] [cursor=pointer]:
+              - radio "P3 Aksesibilitas & Rute Kebun Turf.js nearest point + OSRM" [ref=e40]
+              - generic [ref=e41]: P3
+              - generic [ref=e42]:
+                - strong [ref=e43]: Aksesibilitas & Rute Kebun
+                - generic [ref=e44]: Turf.js nearest point + OSRM
+            - generic [ref=e45] [cursor=pointer]:
+              - radio "P4 Zona Layanan Pengepul Multi-ring buffer & blankspot" [ref=e46]
+              - generic [ref=e47]: P4
+              - generic [ref=e48]:
+                - strong [ref=e49]: Zona Layanan Pengepul
+                - generic [ref=e50]: Multi-ring buffer & blankspot
+            - generic [ref=e51] [cursor=pointer]:
+              - radio "P5 Prioritas Intervensi DSS Matriks kesesuaian x hambatan akses" [ref=e52]
+              - generic [ref=e53]: P5
+              - generic [ref=e54]:
+                - strong [ref=e55]: Prioritas Intervensi DSS
+                - generic [ref=e56]: Matriks kesesuaian x hambatan akses
+        - generic [ref=e57]:
+          - heading "Peta Dasar" [level=2] [ref=e58]
+          - group "Pilih peta dasar" [ref=e59]:
+            - button "OSM" [ref=e60] [cursor=pointer]
+            - button "Positron" [ref=e61] [cursor=pointer]
+            - button "Satelit" [ref=e62] [cursor=pointer]
+        - group [ref=e64]:
+          - generic "Layer Vektor" [ref=e65] [cursor=pointer]
+          - generic [ref=e68]:
+            - generic [ref=e69] [cursor=pointer]:
+              - checkbox "Batas 11 Kecamatan" [checked] [ref=e70]
+              - generic [ref=e71]: Batas 11 Kecamatan
+            - generic [ref=e72] [cursor=pointer]:
+              - checkbox "Label Kecamatan" [checked] [ref=e73]
+              - generic [ref=e74]: Label Kecamatan
+            - generic [ref=e75] [cursor=pointer]:
+              - checkbox "Jaringan Jalan Utama" [checked] [ref=e76]
+              - generic [ref=e77]: Jaringan Jalan Utama
+            - generic [ref=e78] [cursor=pointer]:
+              - checkbox "Sentra Kebun (22)" [checked] [ref=e79]
+              - generic [ref=e80]: Sentra Kebun (22)
+            - generic [ref=e81] [cursor=pointer]:
+              - checkbox "Pengepul & Koperasi (15)" [checked] [ref=e82]
+              - generic [ref=e83]: Pengepul & Koperasi (15)
+            - generic [ref=e84] [cursor=pointer]:
+              - checkbox "Zona Buffer Pengepul" [ref=e85]
+              - generic [ref=e86]: Zona Buffer Pengepul
+            - generic [ref=e87] [cursor=pointer]:
+              - checkbox "Garis Pengepul Terdekat" [ref=e88]
+              - generic [ref=e89]: Garis Pengepul Terdekat
+            - generic [ref=e90] [cursor=pointer]:
+              - checkbox "Layer Tambahan QGIS (0)" [checked] [ref=e91]
+              - generic [ref=e92]: Layer Tambahan QGIS (0)
+    - main [ref=e93]:
+      - generic [ref=e94]:
+        - generic "Peta WebGIS Kabupaten Pesawaran" [ref=e95]:
+          - generic:
+            - generic:
+              - button "Tegineneng"
+              - button "Negeri Katon"
+              - button "Gedong Tataan"
+              - button "Way Lima"
+              - button "Kedondong"
+              - button "Way Khilau"
+              - button "Teluk Pandan"
+              - button "Way Ratai"
+              - button "Padang Cermin"
+              - button "Marga Punduh"
+              - button "Punduh Pidada"
+            - generic:
+              - img:
+                - generic:
+                  - generic [ref=e96] [cursor=pointer]
+                  - generic [ref=e97] [cursor=pointer]
+                  - generic [ref=e98] [cursor=pointer]
+                  - generic [ref=e99] [cursor=pointer]
+                  - generic [ref=e100] [cursor=pointer]
+                  - generic [ref=e101] [cursor=pointer]
+                  - generic [ref=e102] [cursor=pointer]
+                  - generic [ref=e103] [cursor=pointer]
+                  - generic [ref=e104] [cursor=pointer]
+                  - generic [ref=e105] [cursor=pointer]
+                  - generic [ref=e106] [cursor=pointer]
+            - generic:
+              - img:
+                - generic:
+                  - generic [ref=e107] [cursor=pointer]
+                  - generic [ref=e108] [cursor=pointer]
+                  - generic [ref=e109] [cursor=pointer]
+                  - generic [ref=e110] [cursor=pointer]
+                  - generic [ref=e111] [cursor=pointer]
+                  - generic [ref=e112] [cursor=pointer]
+            - generic:
+              - img:
+                - generic:
+                  - generic [ref=e113] [cursor=pointer]
+                  - generic [ref=e114] [cursor=pointer]
+                  - generic [ref=e115] [cursor=pointer]
+                  - generic [ref=e116] [cursor=pointer]
+                  - generic [ref=e117] [cursor=pointer]
+                  - generic [ref=e118] [cursor=pointer]
+                  - generic [ref=e119] [cursor=pointer]
+                  - generic [ref=e120] [cursor=pointer]
+                  - generic [ref=e121] [cursor=pointer]
+                  - generic [ref=e122] [cursor=pointer]
+                  - generic [ref=e123] [cursor=pointer]
+                  - generic [ref=e124] [cursor=pointer]
+                  - generic [ref=e125] [cursor=pointer]
+                  - generic [ref=e126] [cursor=pointer]
+                  - generic [ref=e127] [cursor=pointer]
+                  - generic [ref=e128] [cursor=pointer]
+                  - generic [ref=e129] [cursor=pointer]
+                  - generic [ref=e130] [cursor=pointer]
+                  - generic [ref=e131] [cursor=pointer]
+                  - generic [ref=e132] [cursor=pointer]
+                  - generic [ref=e133] [cursor=pointer]
+                  - generic [ref=e134] [cursor=pointer]
+              - button "K" [ref=e135] [cursor=pointer]:
+                - generic "Koperasi Kakao Pesawaran Mandiri" [ref=e136]: K
+              - button "P" [ref=e138] [cursor=pointer]:
+                - generic "UD Bumi Kakao Bernung" [ref=e139]: P
+              - button "P" [ref=e141] [cursor=pointer]:
+                - generic "CV Agro Lampung Sentosa" [ref=e142]: P
+              - button "P" [ref=e144] [cursor=pointer]:
+                - generic "Pengepul Kakao Tani Makmur" [ref=e145]: P
+              - button "K" [ref=e147] [cursor=pointer]:
+                - generic "Koperasi Tani Jaya Roworejo" [ref=e148]: K
+              - button "P" [ref=e150] [cursor=pointer]:
+                - generic "UD Sumber Rejeki Tegineneng" [ref=e151]: P
+              - button "P" [ref=e153] [cursor=pointer]:
+                - generic "Pengepul Karya Tani Kejadian" [ref=e154]: P
+              - button "K" [ref=e156] [cursor=pointer]:
+                - generic "KUD Kakao Cipadang Sejahtera" [ref=e157]: K
+              - button "P" [ref=e159] [cursor=pointer]:
+                - generic "Pengepul Way Lima Prima" [ref=e160]: P
+              - button "K" [ref=e162] [cursor=pointer]:
+                - generic "Koperasi Kakao Fermentasi Kedondong" [ref=e163]: K
+              - button "P" [ref=e165] [cursor=pointer]:
+                - generic "UD Sari Kakao Kedondong" [ref=e166]: P
+              - button "P" [ref=e168] [cursor=pointer]:
+                - generic "Pengepul Gunung Sari Khilau" [ref=e169]: P
+              - button "K" [ref=e171] [cursor=pointer]:
+                - generic "Koperasi Agro Way Ratai" [ref=e172]: K
+              - button "P" [ref=e174] [cursor=pointer]:
+                - generic "UD Pesisir Kakao Hanura" [ref=e175]: P
+              - button "P" [ref=e177] [cursor=pointer]:
+                - generic "Pengepul Sentra Padang Cermin" [ref=e178]: P
+          - generic:
+            - generic:
+              - generic [ref=e180]:
+                - button "Zoom in" [ref=e181] [cursor=pointer]: +
+                - button "Zoom out" [ref=e182] [cursor=pointer]: −
+              - generic "Arah Utara Peta (WGS 84 / EPSG:4326)" [ref=e183]:
+                - img "Panah Utara" [ref=e184]:
+                  - generic [ref=e185]: U
+            - generic: 10 km
+            - generic:
+              - generic [ref=e191]:
+                - button "P1 Legenda Peta" [expanded] [ref=e192] [cursor=pointer]:
+                  - generic [ref=e193]:
+                    - generic [ref=e194]: P1
+                    - strong [ref=e195]: Legenda Peta
+                  - generic [aria-hidden] [ref=e196]: Tutup
+                - generic [ref=e197]:
+                  - generic [ref=e198]:
+                    - generic [ref=e199]: S1 · Sangat Sesuai (≥ 3.35)
+                    - generic [ref=e202]: S2 · Cukup Sesuai (2.65–3.34)
+                    - generic [ref=e205]: S3 · Sesuai Marginal (1.95–2.64)
+                    - generic [ref=e208]: N · Tidak Sesuai (< 1.95)
+                  - generic [ref=e212]:
+                    - generic [ref=e213]: Kebun (22)
+                    - generic [ref=e215]:
+                      - generic [ref=e216]: K
+                      - text: Koperasi
+                    - generic [ref=e217]:
+                      - generic [ref=e218]: P
+                      - text: Pengepul
+                  - generic [ref=e219]: "CRS: WGS 84 (EPSG:4326)"
+              - generic [ref=e220]:
+                - link "Leaflet" [ref=e221] [cursor=pointer]:
+                  - /url: https://leafletjs.com
+                - text: "| © OpenStreetMap contributors"
+        - generic [ref=e226]:
+          - generic [ref=e227]: P1
+          - strong [ref=e228]: Kesesuaian Lahan Kakao
+          - generic [ref=e229]: 2026-11
+        - generic: WGS 84 · -5.4850, 105.1250
+      - generic "Kontrol periode curah hujan CHIRPS" [ref=e230]:
+        - button "Putar animasi curah hujan" [ref=e231] [cursor=pointer]
+        - generic [ref=e234]:
+          - generic [ref=e235] [cursor=pointer]: CHIRPS
+          - slider "Pilih periode curah hujan CHIRPS" [ref=e236] [cursor=pointer]: "19"
+        - strong [ref=e237]: 2026-11 · Nov 2026
+        - button "1x" [ref=e238] [cursor=pointer]
+    - complementary "Panel Analitik dan DSS" [ref=e239]:
+      - generic [ref=e240]:
+        - generic [ref=e241]:
+          - generic [ref=e242]: Kec. S1/S2
+          - strong [ref=e243]: 10 / 11
+          - generic [ref=e244]: S1/S2 (2026-11)
+        - generic [ref=e245]:
+          - generic [ref=e246]: Rerata Hujan
+          - strong [ref=e247]: 267 mm
+          - generic [ref=e248]: Basah
+        - generic [ref=e249]:
+          - generic [ref=e250]: Jarak Kebun
+          - strong [ref=e251]: 9.95 km
+          - generic [ref=e252]: Est. jalan (15 pengepul)
+        - generic [ref=e253]:
+          - generic [ref=e254]: Cakupan Buffer
+          - strong [ref=e255]: 68%
+          - generic [ref=e256]: 7 sentra blankspot (> 7.5 km)
+      - tablist "Menu Analitik" [ref=e257]:
+        - tab "Inspeksi & Grafik" [selected] [ref=e258] [cursor=pointer]
+        - tab "Prioritas DSS (11)" [ref=e259] [cursor=pointer]
+      - tabpanel [ref=e261]:
+        - generic [ref=e262]:
+          - generic [ref=e263]:
+            - heading "Inspeksi Fitur" [level=2] [ref=e264]
+            - generic [ref=e265]: Kabupaten
+          - paragraph [ref=e267]: Klik poligon kecamatan, titik sentra kebun, atau pengepul di peta untuk melihat detail dan menghitung rute jalan OSRM.
+        - generic [ref=e268]:
+          - generic [ref=e269]:
+            - heading "Tren Curah Hujan" [level=2] [ref=e270]
+            - combobox "Pilih kecamatan pembanding grafik" [ref=e271] [cursor=pointer]:
+              - option "Rata-Rata Kabupaten" [selected]
+              - option "Kec. Gedong Tataan"
+              - option "Kec. Negeri Katon"
+              - option "Kec. Tegineneng"
+              - option "Kec. Way Lima"
+              - option "Kec. Padang Cermin"
+              - option "Kec. Punduh Pidada"
+              - option "Kec. Kedondong"
+              - option "Kec. Marga Punduh"
+              - option "Kec. Way Khilau"
+              - option "Kec. Teluk Pandan"
+              - option "Kec. Way Ratai"
+          - generic [ref=e272]:
+            - text: "Zona optimal:"
+            - strong [ref=e274]: 150-250 mm/bln
+            - text: "· Garis putus: bulan aktif"

@@ -191,6 +191,10 @@
                   <input type="checkbox" id="chkLayerSpider" />
                   <span>Garis Pengepul Terdekat</span>
                 </label>
+                <label class="toggle-item">
+                  <input type="checkbox" id="chkLayerCustom" checked />
+                  <span>Layer Tambahan QGIS (<span id="countCustomBadge">0</span>)</span>
+                </label>
               </div>
             </details>
           </div>
@@ -278,6 +282,17 @@
         </section>
 
         <section id="tabInput" class="tab-panel" role="tabpanel">
+          <div class="panel-section">
+            <div class="section-head-row">
+              <h2 class="section-heading">Slot Layer QGIS (SHP / GeoJSON)</h2>
+              <button type="button" id="btnResetAllQgisSlots" class="link-btn hidden">Reset Slot</button>
+            </div>
+            <p class="helper-text">
+              Isi berkas <code>.zip</code> (Shapefile QGIS: <code>.shp+.dbf+.shx+.prj</code>) atau <code>.geojson</code> (EPSG:4326) langsung di sini, atau timpa file template di folder <code>data/</code>.
+            </p>
+            <div id="qgisSlotsContainer" class="qgis-slot-list" aria-live="polite"></div>
+          </div>
+
           <div class="panel-section">
             <h2 class="section-heading">Tambah Titik Pengepul</h2>
             <p class="helper-text">
@@ -528,6 +543,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/shpjs@6.1.0/dist/shp.min.js" defer></script>
 
   <script type="module" src="./js/main.js"></script>
 </body>

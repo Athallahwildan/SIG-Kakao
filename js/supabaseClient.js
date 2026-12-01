@@ -113,20 +113,24 @@ async function tryFetchGeoJSON(path, fallbackObj, label) {
  * Memuat seluruh layer vektor GeoJSON (kecamatan, kebun kakao, jalan)
  */
 export async function loadSpatialLayers() {
-  const [kecamatanRes, kebunRes, jalanRes] = await Promise.all([
+  const emptyCustom = { type: 'FeatureCollection', features: [] };
+  const [kecamatanRes, kebunRes, jalanRes, customRes] = await Promise.all([
     tryFetchGeoJSON(DATA_PATHS.kecamatan, FALLBACK_KECAMATAN_GEOJSON, 'Kecamatan'),
     tryFetchGeoJSON(DATA_PATHS.kebunKakao, FALLBACK_KEBUN_GEOJSON, 'Sentra Kebun'),
     tryFetchGeoJSON(DATA_PATHS.jalan, FALLBACK_JALAN_GEOJSON, 'Jaringan Jalan'),
+    tryFetchGeoJSON(DATA_PATHS.layerTambahan, emptyCustom, 'Layer Tambahan'),
   ]);
 
   return {
     kecamatan: kecamatanRes.data,
     kebun: kebunRes.data,
     jalan: jalanRes.data,
+    layerTambahan: customRes.data,
     sources: {
       kecamatan: kecamatanRes.source,
       kebun: kebunRes.source,
       jalan: jalanRes.source,
+      layerTambahan: customRes.source === 'geojson' ? 'geojson' : 'kosong',
     },
   };
 }
