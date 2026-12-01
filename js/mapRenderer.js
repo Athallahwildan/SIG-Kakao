@@ -16,7 +16,7 @@ export class MapRenderer {
     this.callbacks = callbacks;
     this.map = null;
     this.basemaps = {};
-    this.activeBasemapKey = 'positron';
+    this.activeBasemapKey = 'osm';
 
     // Layer groups
     this.layers = {
@@ -47,6 +47,7 @@ export class MapRenderer {
     this.pickerMode = false;
     this.pickerMarker = null;
     this.legendControl = null;
+    this.legendCollapsed = false;
 
     this._initMap();
   }
@@ -95,7 +96,7 @@ export class MapRenderer {
       }),
     };
 
-    this.basemaps.positron.addTo(this.map);
+    this.basemaps.osm.addTo(this.map);
 
     // Zoom Control kanan atas (di bawah north arrow)
     L.control.zoom({ position: 'topright' }).addTo(this.map);
@@ -114,13 +115,13 @@ export class MapRenderer {
     // Legenda Kartografis Dinamis kanan bawah
     this._addDynamicLegendControl();
 
-    // Layer Groups
+    // Layer Groups (tambahkan ke peta sesuai status visibility awal)
     this.layers.kecamatan = L.layerGroup().addTo(this.map);
     this.layers.kecamatanLabels = L.layerGroup().addTo(this.map);
-    this.layers.bufferOuter = L.layerGroup().addTo(this.map);
-    this.layers.bufferInner = L.layerGroup().addTo(this.map);
+    this.layers.bufferOuter = L.layerGroup();
+    this.layers.bufferInner = L.layerGroup();
     this.layers.jalan = L.layerGroup().addTo(this.map);
-    this.layers.spiderLines = L.layerGroup().addTo(this.map);
+    this.layers.spiderLines = L.layerGroup();
     this.layers.activeRoute = L.layerGroup().addTo(this.map);
     this.layers.kebun = L.layerGroup().addTo(this.map);
     this.layers.pengepul = L.layerGroup().addTo(this.map);
@@ -527,11 +528,11 @@ export class MapRenderer {
       });
 
       marker.bindTooltip(
-        `<div class="tt-title">🌱 ${item.nama}</div>
+        `<div class="tt-title">${item.nama}</div>
          <div class="tt-row"><span>Kecamatan:</span> ${item.kecamatan}</div>
          <div class="tt-row"><span>Pengepul Terdekat:</span> <strong>${item.nearestPengepul?.nama || '-'}</strong></div>
          <div class="tt-row"><span>Est. Jarak Jalan:</span> <strong>${item.estRoadKm} km</strong> (${item.akses_kelas})</div>
-         <div class="tt-hint">Klik untuk inspeksi & rute OSRM jalan nyata</div>`,
+         <div class="tt-hint">Klik untuk inspeksi &amp; rute OSRM</div>`,
         { direction: 'top', className: 'custom-map-tooltip' }
       );
 
@@ -573,7 +574,7 @@ export class MapRenderer {
       });
 
       marker.bindTooltip(
-        `<div class="tt-title">🏪 ${pg.nama}</div>
+        `<div class="tt-title">${pg.nama}</div>
          <div class="tt-row"><span>Jenis:</span> <strong>${pg.jenis}</strong></div>
          <div class="tt-row"><span>Kecamatan:</span> ${pg.kecamatan}</div>
          <div class="tt-row"><span>Kapasitas:</span> ${pg.kapasitas_ton_bln} ton/bln</div>
@@ -724,19 +725,36 @@ export class MapRenderer {
         </div>`;
     }
 
+    el.classList.toggle('is-collapsed', this.legendCollapsed);
     el.innerHTML = `
-      <div class="legend-header">
-        <span class="legend-badge">${prod.code}</span>
-        <strong>${prod.name}</strong>
+      <button type="button" class="legend-header-btn" id="btnToggleLegend" aria-expanded="${!this.legendCollapsed}">
+        <span class="legend-header-left">
+          <span class="legend-badge">${prod.code}</span>
+          <strong>Legenda Peta</strong>
+        </span>
+        <span class="legend-caret" aria-hidden="true">${this.legendCollapsed ? 'Buka' : 'Tutup'}</span>
+      </button>
+      <div class="legend-body">
+        ${bodyHtml}
+        <div class="legend-divider"></div>
+        <div class="legend-symbols">
+          <span><i class="sym-kebun"></i> Kebun (22)</span>
+          <span><i class="sym-kop">K</i> Koperasi</span>
+          <span><i class="sym-pg">P</i> Pengepul</span>
+        </div>
+        <div class="legend-footer">CRS: WGS 84 (EPSG:4326)</div>
       </div>
-      ${bodyHtml}
-      <div class="legend-divider"></div>
-      <div class="legend-symbols">
-        <span><i class="sym-kebun"></i> Sentra Kebun (22)</span>
-        <span><i class="sym-kop">K</i> Koperasi</span>
-        <span><i class="sym-pg">P</i> Pengepul</span>
-      </div>
-      <div class="legend-footer">CRS: WGS 84 (EPSG:4326) · Kab. Pesawaran</div>
     `;
+
+    const toggleBtn = el.querySelector('#btnToggleLegend');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        this.legendCollapsed = !this.legendCollapsed;
+        el.classList.toggle('is-collapsed', this.legendCollapsed);
+        toggleBtn.setAttribute('aria-expanded', String(!this.legendCollapsed));
+        const caret = toggleBtn.querySelector('.legend-caret');
+        if (caret) caret.textContent = this.legendCollapsed ? 'Buka' : 'Tutup';
+      });
+    }
   }
 }

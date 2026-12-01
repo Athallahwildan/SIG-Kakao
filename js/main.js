@@ -102,11 +102,12 @@ let chartManager = null;
 // ============================================================================
 async function bootstrap() {
   initUIStaticOptions();
+  initResponsiveDrawers();
 
   mapRenderer = new MapRenderer('map', {
     onMouseMove: (lat, lng) => {
       const el = document.getElementById('coordReadout');
-      if (el) el.textContent = `WGS 84 · Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
+      if (el) el.textContent = `WGS 84 · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
     },
     onSelectKecamatan: (nama) => handleSelectKecamatan(nama),
     onSelectKebun: (kebunItem) => handleSelectKebun(kebunItem),
@@ -123,37 +124,69 @@ async function bootstrap() {
 
   bindEventListeners();
 
-  // Inisialisasi koneksi Supabase (otomatis fallback jika kosong)
   initSupabase();
   await loadAllData();
 }
 
 async function loadAllData() {
-  const [spatialRes, pengepulRes, rainfallRes] = await Promise.all([
-    loadSpatialLayers(),
-    fetchPengepul(),
-    fetchCurahHujan(),
-  ]);
+  const errBanner = document.getElementById('dataLoadErrorBanner');
+  if (errBanner) errBanner.classList.add('hidden');
 
-  state.kecamatanGeoJSON = spatialRes.kecamatan;
-  state.kebunGeoJSON = spatialRes.kebun;
-  state.jalanGeoJSON = spatialRes.jalan;
-  state.pengepulRecords = pengepulRes.records;
-  state.rainfallRecords = rainfallRes.records;
+  try {
+    const [spatialRes, pengepulRes, rainfallRes] = await Promise.all([
+      loadSpatialLayers(),
+      fetchPengepul(),
+      fetchCurahHujan(),
+    ]);
 
-  state.sources = {
-    db: pengepulRes.source === 'supabase' || rainfallRes.source === 'supabase' ? 'supabase' : 'simulasi',
-    kecamatan: spatialRes.sources.kecamatan,
-    kebun: spatialRes.sources.kebun,
-    jalan: spatialRes.sources.jalan,
-    pengepul: pengepulRes.source,
-    curahHujan: rainfallRes.source,
-  };
+    state.kecamatanGeoJSON = spatialRes.kecamatan;
+    state.kebunGeoJSON = spatialRes.kebun;
+    state.jalanGeoJSON = spatialRes.jalan;
+    state.pengepulRecords = pengepulRes.records;
+    state.rainfallRecords = rainfallRes.records;
 
-  rebuildRainfallAndPeriods();
-  populateKebunRouteDropdown();
-  updateStatusBadges();
-  recomputeAndRender();
+    state.sources = {
+      db: pengepulRes.source === 'supabase' || rainfallRes.source === 'supabase' ? 'supabase' : 'simulasi',
+      kecamatan: spatialRes.sources.kecamatan,
+      kebun: spatialRes.sources.kebun,
+      jalan: spatialRes.sources.jalan,
+      pengepul: pengepulRes.source,
+      curahHujan: rainfallRes.source,
+    };
+
+    rebuildRainfallAndPeriods();
+    populateKebunRouteDropdown();
+    updateStatusBadges();
+    recomputeAndRender();
+
+    if (!state.selectedKecamatan && !state.selectedKebun && !state.selectedPengepul) {
+      resetInspectorPrompt();
+    }
+  } catch (err) {
+    if (errBanner) {
+      const errText = document.getElementById('dataLoadErrorText');
+      if (errText) errText.textContent = err?.message || 'Gagal memuat data spasial.';
+      errBanner.classList.remove('hidden');
+    }
+    const box = document.getElementById('inspectorContent');
+    if (box) {
+      box.innerHTML = `<p class="inspector-placeholder">Data gagal dimuat. Klik Muat Ulang untuk mencoba lagi.</p>`;
+    }
+    showToast('Gagal memuat data aplikasi.', 'error');
+  }
+}
+
+function resetInspectorPrompt() {
+  const badge = document.getElementById('inspectorBadge');
+  const box = document.getElementById('inspectorContent');
+  if (badge) badge.textContent = 'Kabupaten';
+  if (box) {
+    box.innerHTML = `
+      <p class="inspector-placeholder">
+        Klik poligon kecamatan, titik sentra kebun, atau pengepul di peta untuk melihat detail dan menghitung rute jalan OSRM.
+      </p>
+    `;
+  }
 }
 
 function rebuildRainfallAndPeriods() {
@@ -284,14 +317,14 @@ function updateStatusBadges() {
 
   const isDbLive = state.sources.db === 'supabase';
   dbBadge.className = `status-pill ${isDbLive ? 'is-live' : 'is-fallback'}`;
-  dbBadge.innerHTML = `<i class="dot"></i> DB: ${isDbLive ? 'Supabase Live' : 'Simulasi Lokal'}`;
+  dbBadge.innerHTML = `<i class="dot" aria-hidden="true"></i> DB: ${isDbLive ? 'Supabase' : 'Simulasi'}`;
 
   const hasAnyRealGeo =
     state.sources.kecamatan === 'geojson' ||
     state.sources.kebun === 'geojson' ||
     state.sources.jalan === 'geojson';
   geoBadge.className = `status-pill ${hasAnyRealGeo ? 'is-live' : 'is-fallback'}`;
-  geoBadge.innerHTML = `<i class="dot"></i> Spasial: ${hasAnyRealGeo ? 'GeoJSON Asli' : 'Simulasi'}`;
+  geoBadge.innerHTML = `<i class="dot" aria-hidden="true"></i> Spasial: ${hasAnyRealGeo ? 'GeoJSON' : 'Simulasi'}`;
 
   // Isi ringkasan status di Modal Settings
   const summaryEl = document.getElementById('dataSourcesSummary');
@@ -311,10 +344,10 @@ function updateStatusBadges() {
           it.src === 'supabase'
             ? 'Supabase Live'
             : it.src === 'geojson'
-            ? 'GeoJSON /data'
+            ? 'GeoJSON'
             : it.src === 'simulasi+csv'
             ? 'Simulasi + CSV'
-            : 'Simulasi Fallback';
+            : 'Simulasi';
         return `<div class="source-item"><span>${it.label}</span><span class="source-tag ${isReal ? 'real' : 'sim'}">${tagLabel}</span></div>`;
       })
       .join('');
@@ -325,7 +358,7 @@ function updateProductBanner() {
   const prod = MAP_PRODUCTS[state.activeProduct] || MAP_PRODUCTS.P1;
   document.getElementById('bannerProdCode').textContent = prod.code;
   document.getElementById('bannerProdTitle').textContent = prod.name;
-  document.getElementById('bannerProdSubtitle').textContent = `${prod.subtitle} · Periode ${getActivePeriod()}`;
+  document.getElementById('bannerProdSubtitle').textContent = getActivePeriod();
 }
 
 function formatPeriodIndonesian(ym) {
@@ -381,8 +414,14 @@ function renderDssList() {
   const container = document.getElementById('dssPriorityList');
   if (!container || !state.dssPriorities) return;
 
+  const list = state.dssPriorities.rankedList || [];
+  if (list.length === 0) {
+    container.innerHTML = `<p class="inspector-placeholder">Belum ada data kecamatan untuk dianalisis.</p>`;
+    return;
+  }
+
   const role = state.activeStakeholder;
-  container.innerHTML = state.dssPriorities.rankedList
+  container.innerHTML = list
     .map((item) => {
       let recHtml = '';
       if (role === 'disbun') {
@@ -390,16 +429,16 @@ function renderDssList() {
       } else if (role === 'pupr') {
         recHtml = `<strong>PUPR:</strong> ${item.rekomendasi.pupr}`;
       } else if (role === 'koperasi') {
-        recHtml = `<strong>Koperasi/Poktan:</strong> ${item.rekomendasi.koperasi}`;
+        recHtml = `<strong>Koperasi:</strong> ${item.rekomendasi.koperasi}`;
       } else {
         recHtml = `<strong>Disbun:</strong> ${item.rekomendasi.disbun}<br/><strong>PUPR:</strong> ${item.rekomendasi.pupr}`;
       }
 
       return `
-        <div class="dss-item" data-kec="${item.nama_kecamatan}" style="border-left-color:${item.color}">
+        <button type="button" class="dss-item" data-kec="${item.nama_kecamatan}">
           <div class="dss-item-head">
             <strong>${item.nama_kecamatan}</strong>
-            <span class="dss-tier-tag" style="background:${item.color}">${item.tier}</span>
+            <span class="dss-tier-tag"><i class="dss-tier-dot" style="background:${item.color}" aria-hidden="true"></i>${item.tier}</span>
           </div>
           <div class="dss-metrics">
             <span>Lahan: ${item.kelas_kesesuaian} (${item.skor_kesesuaian})</span>
@@ -407,7 +446,7 @@ function renderDssList() {
             <span>Pengepul: ${item.pengepul_count}</span>
           </div>
           <p class="dss-rec-text">${recHtml}</p>
-        </div>
+        </button>
       `;
     })
     .join('');
@@ -421,9 +460,18 @@ function renderDssList() {
   });
 }
 
-// ============================================================================
-// FEATURE SELECTION & INSPECTOR HANDLERS
-// ============================================================================
+// Feature selection and inspector
+function switchRightTab(targetId) {
+  document.querySelectorAll('.rtab-btn').forEach((b) => {
+    const active = b.getAttribute('data-rtab') === targetId;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  document.querySelectorAll('.rtab-panel').forEach((p) => {
+    p.classList.toggle('active', p.id === targetId);
+  });
+}
+
 function handleSelectKecamatan(namaKecamatan) {
   state.selectedKecamatan = namaKecamatan;
   state.selectedKebun = null;
@@ -432,6 +480,7 @@ function handleSelectKecamatan(namaKecamatan) {
   const sel = document.getElementById('selChartKecamatan');
   if (sel) sel.value = namaKecamatan;
 
+  switchRightTab('rtabOverview');
   renderKecamatanInspector(namaKecamatan);
   recomputeAndRender();
 }
@@ -449,11 +498,11 @@ function renderKecamatanInspector(namaKecamatan) {
 
   box.innerHTML = `
     <h3 class="insp-title">Kecamatan ${suit.nama_kecamatan}</h3>
-    <p class="insp-sub">Kode BPS: ${suit.kode_kec || '-'} · Luas Kakao: ${suit.luas_kakao_ha.toLocaleString('id-ID')} ha · Produksi: ${suit.produksi_ton.toLocaleString('id-ID')} ton/thn</p>
+    <p class="insp-sub">BPS: ${suit.kode_kec || '-'} · Luas: ${suit.luas_kakao_ha.toLocaleString('id-ID')} ha · Produksi: ${suit.produksi_ton.toLocaleString('id-ID')} t/thn</p>
     <div class="insp-grid">
       <div class="insp-stat">
         <span>Kesesuaian (P1)</span>
-        <strong style="color:${suit.warna_kesesuaian}">${suit.kelas_kesesuaian} (${suit.skor_total}/4)</strong>
+        <strong><i class="suit-swatch" style="background:${suit.warna_kesesuaian}" aria-hidden="true"></i>${suit.kelas_kesesuaian} (${suit.skor_total}/4)</strong>
       </div>
       <div class="insp-stat">
         <span>Hujan ${getActivePeriod()}</span>
@@ -464,17 +513,17 @@ function renderKecamatanInspector(namaKecamatan) {
         <strong>${suit.lereng_persen}% · ${suit.elevasi_mdpl} mdpl</strong>
       </div>
       <div class="insp-stat">
-        <span>Rerata Akses Kebun</span>
+        <span>Akses Kebun</span>
         <strong>${acc ? `${acc.avgEstRoadKm} km (${acc.akses.kelas})` : '-'}</strong>
       </div>
     </div>
     ${
       dss
-        ? `<div class="route-result-box" style="background:#f4f8f5;border-color:#c6dfd0">
+        ? `<div class="dss-summary-box">
             <strong>Status DSS:</strong> ${dss.tier}<br/>
-            <span>• <strong>Disbun:</strong> ${dss.rekomendasi.disbun}</span><br/>
-            <span>• <strong>PUPR:</strong> ${dss.rekomendasi.pupr}</span><br/>
-            <span>• <strong>Poktan/Koperasi:</strong> ${dss.rekomendasi.koperasi}</span>
+            <strong>Disbun:</strong> ${dss.rekomendasi.disbun}<br/>
+            <strong>PUPR:</strong> ${dss.rekomendasi.pupr}<br/>
+            <strong>Koperasi:</strong> ${dss.rekomendasi.koperasi}
           </div>`
         : ''
     }
@@ -491,6 +540,7 @@ function handleSelectKebun(kebunItem) {
   const routeSel = document.getElementById('selRouteKebun');
   if (routeSel) routeSel.value = kebunItem.id;
 
+  switchRightTab('rtabOverview');
   updateChart();
   renderKebunInspector(kebunItem, null);
 }
@@ -505,15 +555,15 @@ function renderKebunInspector(kebunItem, routeResult) {
   if (routeResult) {
     routeHtml = `
       <div class="route-result-box ${routeResult.isFallback ? 'is-fallback' : ''}">
-        <strong>${routeResult.isFallback ? '⚡ Fallback Garis Lurus Turf.js' : '🛣️ Rute Jalan Nyata OSRM'}</strong><br/>
-        Jarak: <strong>${routeResult.distanceKm} km</strong> · Estimasi Waktu: <strong>${routeResult.durationMin} menit</strong>
+        <strong>${routeResult.isFallback ? 'Fallback Garis Lurus Turf.js' : 'Rute Jalan Nyata OSRM'}</strong><br/>
+        Jarak: <strong>${routeResult.distanceKm} km</strong> · Waktu: <strong>${routeResult.durationMin} menit</strong>
         ${routeResult.isFallback ? `<br/><small>Catatan: OSRM sedang ${routeResult.fallbackReason}; estimasi jalan memakai faktor detour 1.28x.</small>` : ''}
       </div>
     `;
   }
 
   box.innerHTML = `
-    <h3 class="insp-title">🌱 ${kebunItem.nama}</h3>
+    <h3 class="insp-title">${kebunItem.nama}</h3>
     <p class="insp-sub">Desa ${kebunItem.desa}, Kec. ${kebunItem.kecamatan} · ${kebunItem.poktan}</p>
     <div class="insp-grid">
       <div class="insp-stat">
@@ -521,7 +571,7 @@ function renderKebunInspector(kebunItem, routeResult) {
         <strong>${kebunItem.luas_ha} ha · ${kebunItem.produksi_ton} t</strong>
       </div>
       <div class="insp-stat">
-        <span>Status Zona Buffer</span>
+        <span>Status Buffer</span>
         <strong>${kebunItem.inBufferOuter ? 'Terlayani' : 'Blankspot'}</strong>
       </div>
       <div class="insp-stat">
@@ -534,7 +584,7 @@ function renderKebunInspector(kebunItem, routeResult) {
       </div>
     </div>
     <div class="btn-row">
-      <button type="button" id="btnInspectorRoute" class="btn-primary">Hitung Rute OSRM Jalan Nyata</button>
+      <button type="button" id="btnInspectorRoute" class="btn-primary">Hitung Rute OSRM</button>
       <button type="button" id="btnInspectorClearRoute" class="btn-secondary">Reset</button>
     </div>
     ${routeHtml}
@@ -559,15 +609,16 @@ function handleSelectPengepul(pg) {
   state.selectedKebun = null;
   state.selectedKecamatan = pg.kecamatan;
 
+  switchRightTab('rtabOverview');
+
   const badge = document.getElementById('inspectorBadge');
   const box = document.getElementById('inspectorContent');
   badge.textContent = pg.jenis || 'Pengepul';
 
-  // Hitung jumlah kebun terdekat yang dilayani pengepul ini
   const served = state.kebunAnalysis.items.filter((k) => k.nearestPengepul?.id === pg.id);
 
   box.innerHTML = `
-    <h3 class="insp-title">🏪 ${pg.nama}</h3>
+    <h3 class="insp-title">${pg.nama}</h3>
     <p class="insp-sub">${pg.alamat} · Kec. ${pg.kecamatan}</p>
     <div class="insp-grid">
       <div class="insp-stat">
@@ -612,7 +663,7 @@ async function triggerOSRMRouteForKebun(kebunItem) {
   renderKebunInspector(kebunItem, route);
 
   if (route.isFallback) {
-    showToast(`OSRM tidak terjangkau — fallback Turf.js aktif (${route.distanceKm} km, ~${route.durationMin} mnt)`, 'warn');
+    showToast(`OSRM tidak terjangkau, fallback Turf.js aktif (${route.distanceKm} km, ~${route.durationMin} mnt)`, 'warn');
   } else {
     showToast(`Rute OSRM ditemukan: ${route.distanceKm} km (${route.durationMin} menit)`);
   }
@@ -759,21 +810,69 @@ function downloadCsvTemplate() {
   showToast('Template CSV curah hujan CHIRPS berhasil diunduh.');
 }
 
-// ============================================================================
-// EVENT LISTENERS
-// ============================================================================
+function syncDrawerState() {
+  const left = document.getElementById('leftSidebar');
+  const right = document.getElementById('rightSidebar');
+  const btnLeft = document.getElementById('btnToggleLeft');
+  const btnRight = document.getElementById('btnToggleRight');
+  const backdrop = document.getElementById('mobileDrawerBackdrop');
+
+  const leftOpen = left && !left.classList.contains('collapsed');
+  const rightOpen = right && !right.classList.contains('collapsed');
+
+  if (btnLeft) btnLeft.setAttribute('aria-expanded', String(Boolean(leftOpen)));
+  if (btnRight) btnRight.setAttribute('aria-expanded', String(Boolean(rightOpen)));
+
+  if (backdrop) {
+    const showBackdrop = window.innerWidth <= 900 && (leftOpen || rightOpen);
+    backdrop.classList.toggle('hidden', !showBackdrop);
+  }
+}
+
+function initResponsiveDrawers() {
+  if (window.innerWidth <= 900) {
+    document.getElementById('leftSidebar')?.classList.add('collapsed');
+    document.getElementById('rightSidebar')?.classList.add('collapsed');
+  }
+  syncDrawerState();
+}
+
 function bindEventListeners() {
-  // Sidebar Collapse Toggles
   document.getElementById('btnToggleLeft').addEventListener('click', () => {
-    document.getElementById('leftSidebar').classList.toggle('collapsed');
-    mapRenderer.invalidateSize();
-  });
-  document.getElementById('btnToggleRight').addEventListener('click', () => {
-    document.getElementById('rightSidebar').classList.toggle('collapsed');
+    const left = document.getElementById('leftSidebar');
+    const right = document.getElementById('rightSidebar');
+    const willOpen = left.classList.contains('collapsed');
+    left.classList.toggle('collapsed');
+    if (willOpen && window.innerWidth <= 900) {
+      right.classList.add('collapsed');
+    }
+    syncDrawerState();
     mapRenderer.invalidateSize();
   });
 
-  // Left Sidebar Tabs
+  document.getElementById('btnToggleRight').addEventListener('click', () => {
+    const left = document.getElementById('leftSidebar');
+    const right = document.getElementById('rightSidebar');
+    const willOpen = right.classList.contains('collapsed');
+    right.classList.toggle('collapsed');
+    if (willOpen && window.innerWidth <= 900) {
+      left.classList.add('collapsed');
+    }
+    syncDrawerState();
+    mapRenderer.invalidateSize();
+  });
+
+  document.getElementById('mobileDrawerBackdrop')?.addEventListener('click', () => {
+    document.getElementById('leftSidebar').classList.add('collapsed');
+    document.getElementById('rightSidebar').classList.add('collapsed');
+    syncDrawerState();
+  });
+
+  document.getElementById('btnRetryLoadData')?.addEventListener('click', () => {
+    loadAllData();
+  });
+
+  // Left sidebar tabs
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetId = btn.getAttribute('data-tab');
@@ -784,6 +883,13 @@ function bindEventListeners() {
       document.querySelectorAll('.tab-panel').forEach((p) => {
         p.classList.toggle('active', p.id === targetId);
       });
+    });
+  });
+
+  // Right sidebar tabs
+  document.querySelectorAll('.rtab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchRightTab(btn.getAttribute('data-rtab'));
     });
   });
 
@@ -942,17 +1048,45 @@ function bindEventListeners() {
   document.getElementById('btnResetMapView').addEventListener('click', () => mapRenderer.resetView());
 
   const modal = document.getElementById('settingsModal');
-  document.getElementById('btnOpenSettings').addEventListener('click', () => {
+  const openSettingsBtn = document.getElementById('btnOpenSettings');
+  const closeSettingsModal = () => {
+    modal.classList.add('hidden');
+    openSettingsBtn?.focus();
+  };
+
+  openSettingsBtn.addEventListener('click', () => {
     const creds = getSupabaseCredentials();
     document.getElementById('inpSbUrl').value = creds.url;
     document.getElementById('inpSbKey').value = creds.anonKey;
     updateStatusBadges();
     modal.classList.remove('hidden');
+    document.getElementById('inpSbUrl')?.focus();
   });
 
-  document.getElementById('btnCloseSettings').addEventListener('click', () => modal.classList.add('hidden'));
+  document.getElementById('btnCloseSettings').addEventListener('click', closeSettingsModal);
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) modal.classList.add('hidden');
+    if (e.target === modal) closeSettingsModal();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!modal.classList.contains('hidden')) {
+      closeSettingsModal();
+      return;
+    }
+    if (state.pickerActive) {
+      toggleCoordinatePicker(false);
+      return;
+    }
+    if (window.innerWidth <= 900) {
+      const left = document.getElementById('leftSidebar');
+      const right = document.getElementById('rightSidebar');
+      if (!left.classList.contains('collapsed') || !right.classList.contains('collapsed')) {
+        left.classList.add('collapsed');
+        right.classList.add('collapsed');
+        syncDrawerState();
+      }
+    }
   });
 
   document.getElementById('formSupabaseConfig').addEventListener('submit', async (e) => {
@@ -964,8 +1098,8 @@ function bindEventListeners() {
     await loadAllData();
     showToast(
       res.connected
-        ? 'Koneksi Supabase berhasil diaktifkan & data dimuat ulang.'
-        : 'Kredensial kosong — berjalan pada Mode Simulasi Fallback.',
+        ? 'Koneksi Supabase berhasil diaktifkan dan data dimuat ulang.'
+        : 'Kredensial kosong, berjalan pada Mode Simulasi Fallback.',
       res.connected ? 'info' : 'warn'
     );
   });

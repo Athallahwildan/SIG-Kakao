@@ -8,7 +8,7 @@ export const APP_INFO = {
   title: 'WebGIS Kesesuaian Lahan Kakao & Aksesibilitas Kebun ke Pengepul',
   shortTitle: 'WebGIS Kakao Pesawaran',
   region: 'Kabupaten Pesawaran, Provinsi Lampung',
-  group: 'Kelompok IK-02 — S1 Ilmu Komputer, Universitas Lampung',
+  group: 'Kelompok IK-02, S1 Ilmu Komputer, Universitas Lampung',
   center: [-5.485, 105.125],
   defaultZoom: 10,
   minZoom: 9,
