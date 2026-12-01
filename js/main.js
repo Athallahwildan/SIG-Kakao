@@ -19,7 +19,9 @@ import {
   DEFAULT_WEIGHTS,
   KECAMATAN_LIST,
   MAP_PRODUCTS,
+  QGIS_SLOT_DEFS,
 } from './config.js';
+import { parseQgisSlotFile } from './qgisSlotManager.js';
 import {
   initSupabase,
   getSupabaseCredentials,
@@ -52,6 +54,7 @@ const state = {
   kecamatanGeoJSON: null,
   kebunGeoJSON: null,
   jalanGeoJSON: null,
+  customOverlayGeoJSON: { type: 'FeatureCollection', features: [] },
   pengepulRecords: [],
   rainfallRecords: [],
   sources: {
@@ -60,7 +63,15 @@ const state = {
     kebun: 'simulasi',
     jalan: 'simulasi',
     pengepul: 'simulasi',
+    layerTambahan: 'kosong',
     curahHujan: 'simulasi',
+  },
+  qgisSlotMeta: {
+    kecamatan: { status: 'empty', fileName: '', count: 0, error: '' },
+    kebun: { status: 'empty', fileName: '', count: 0, error: '' },
+    jalan: { status: 'empty', fileName: '', count: 0, error: '' },
+    pengepul: { status: 'empty', fileName: '', count: 0, error: '' },
+    layerTambahan: { status: 'empty', fileName: '', count: 0, error: '' },
   },
 
   // Parameters
@@ -142,6 +153,7 @@ async function loadAllData() {
     state.kecamatanGeoJSON = spatialRes.kecamatan;
     state.kebunGeoJSON = spatialRes.kebun;
     state.jalanGeoJSON = spatialRes.jalan;
+    state.customOverlayGeoJSON = spatialRes.layerTambahan || { type: 'FeatureCollection', features: [] };
     state.pengepulRecords = pengepulRes.records;
     state.rainfallRecords = rainfallRes.records;
 
@@ -151,12 +163,15 @@ async function loadAllData() {
       kebun: spatialRes.sources.kebun,
       jalan: spatialRes.sources.jalan,
       pengepul: pengepulRes.source,
+      layerTambahan: spatialRes.sources.layerTambahan || 'kosong',
       curahHujan: rainfallRes.source,
     };
 
+    syncQgisSlotMetaFromLoadedData();
     rebuildRainfallAndPeriods();
     populateKebunRouteDropdown();
     updateStatusBadges();
+    renderQgisSlots();
     recomputeAndRender();
 
     if (!state.selectedKecamatan && !state.selectedKebun && !state.selectedPengepul) {
@@ -249,6 +264,7 @@ function recomputeAndRender() {
     activePeriod,
     kecamatanGeoJSON: state.kecamatanGeoJSON,
     jalanGeoJSON: state.jalanGeoJSON,
+    customOverlayGeoJSON: state.customOverlayGeoJSON,
     suitabilityMap: state.suitabilityMap,
     rainfallLookup: state.rainfallLookup,
     kebunAnalysis: state.kebunAnalysis,
@@ -269,6 +285,10 @@ function recomputeAndRender() {
   // Perbarui count badge di sidebar
   document.getElementById('countKebunBadge').textContent = String(state.kebunAnalysis.items.length);
   document.getElementById('countPengepulBadge').textContent = String(state.pengepulRecords.length);
+  const customCountEl = document.getElementById('countCustomBadge');
+  if (customCountEl) {
+    customCountEl.textContent = String(state.customOverlayGeoJSON?.features?.length || 0);
+  }
 
   // Segarkan inspector bila kecamatan sedang dipilih
   if (state.selectedKecamatan && !state.selectedKebun && !state.selectedPengepul) {
@@ -320,11 +340,15 @@ function updateStatusBadges() {
   dbBadge.innerHTML = `<i class="dot" aria-hidden="true"></i> DB: ${isDbLive ? 'Supabase' : 'Simulasi'}`;
 
   const hasAnyRealGeo =
-    state.sources.kecamatan === 'geojson' ||
-    state.sources.kebun === 'geojson' ||
-    state.sources.jalan === 'geojson';
+    ['geojson', 'upload'].includes(state.sources.kecamatan) ||
+    ['geojson', 'upload'].includes(state.sources.kebun) ||
+    ['geojson', 'upload'].includes(state.sources.jalan) ||
+    ['geojson', 'upload'].includes(state.sources.layerTambahan);
+  const hasUpload = Object.values(state.sources).includes('upload');
   geoBadge.className = `status-pill ${hasAnyRealGeo ? 'is-live' : 'is-fallback'}`;
-  geoBadge.innerHTML = `<i class="dot" aria-hidden="true"></i> Spasial: ${hasAnyRealGeo ? 'GeoJSON' : 'Simulasi'}`;
+  geoBadge.innerHTML = `<i class="dot" aria-hidden="true"></i> Spasial: ${
+    hasUpload ? 'QGIS Upload' : hasAnyRealGeo ? 'GeoJSON' : 'Simulasi'
+  }`;
 
   // Isi ringkasan status di Modal Settings
   const summaryEl = document.getElementById('dataSourcesSummary');
@@ -334,17 +358,22 @@ function updateStatusBadges() {
       { label: 'Sentra Kebun Kakao', src: state.sources.kebun },
       { label: 'Jaringan Jalan', src: state.sources.jalan },
       { label: 'Titik Pengepul', src: state.sources.pengepul },
+      { label: 'Layer Tambahan QGIS', src: state.sources.layerTambahan },
       { label: 'Curah Hujan CHIRPS', src: state.sources.curahHujan },
       { label: 'Supabase PostGIS', src: isDbLive ? 'supabase' : 'simulasi' },
     ];
     summaryEl.innerHTML = items
       .map((it) => {
-        const isReal = it.src === 'supabase' || it.src === 'geojson';
+        const isReal = it.src === 'supabase' || it.src === 'geojson' || it.src === 'upload';
         const tagLabel =
           it.src === 'supabase'
             ? 'Supabase Live'
+            : it.src === 'upload'
+            ? 'Upload QGIS'
             : it.src === 'geojson'
             ? 'GeoJSON'
+            : it.src === 'kosong'
+            ? 'Slot Kosong'
             : it.src === 'simulasi+csv'
             ? 'Simulasi + CSV'
             : 'Simulasi';
@@ -919,12 +948,24 @@ function bindEventListeners() {
     ['chkLayerPengepul', 'pengepul'],
     ['chkLayerBuffer', 'buffer'],
     ['chkLayerSpider', 'spiderLines'],
+    ['chkLayerCustom', 'customOverlay'],
   ];
   overlayBindings.forEach(([elId, key]) => {
-    document.getElementById(elId).addEventListener('change', (e) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.addEventListener('change', (e) => {
       mapRenderer.setOverlayVisibility(key, e.target.checked);
     });
   });
+
+  // Reset semua slot QGIS upload
+  const resetAllSlotsBtn = document.getElementById('btnResetAllQgisSlots');
+  if (resetAllSlotsBtn) {
+    resetAllSlotsBtn.addEventListener('click', async () => {
+      await loadAllData();
+      showToast('Semua slot QGIS dikembalikan ke kondisi awal.', 'warn');
+    });
+  }
 
   // Weighted Overlay Sliders
   const updateWeightsUI = () => {
@@ -1204,6 +1245,233 @@ function bindEventListeners() {
     await loadAllData();
     showToast('Data demo lokal telah direset ke kondisi simulasi awal.', 'warn');
   });
+}
+
+// ============================================================================
+// QGIS / SHP SLOT CONTROLLER
+// ============================================================================
+function syncQgisSlotMetaFromLoadedData(onlyKey = null) {
+  const counts = {
+    kecamatan: state.kecamatanGeoJSON?.features?.length || 0,
+    kebun: state.kebunGeoJSON?.features?.length || 0,
+    jalan: state.jalanGeoJSON?.features?.length || 0,
+    pengepul: state.pengepulRecords?.length || 0,
+    layerTambahan: state.customOverlayGeoJSON?.features?.length || 0,
+  };
+
+  QGIS_SLOT_DEFS.forEach((slot) => {
+    if (onlyKey && slot.key !== onlyKey) return;
+    const src = state.sources[slot.key];
+    if (src === 'geojson') {
+      state.qgisSlotMeta[slot.key] = {
+        status: 'file',
+        fileName: slot.filePath,
+        count: counts[slot.key],
+        error: '',
+      };
+    } else if (src === 'supabase') {
+      state.qgisSlotMeta[slot.key] = {
+        status: 'file',
+        fileName: 'Supabase PostGIS',
+        count: counts[slot.key],
+        error: '',
+      };
+    } else if (src !== 'upload') {
+      state.qgisSlotMeta[slot.key] = {
+        status: 'empty',
+        fileName: '',
+        count: 0,
+        error: '',
+      };
+    }
+  });
+}
+
+function renderQgisSlots() {
+  const container = document.getElementById('qgisSlotsContainer');
+  if (!container) return;
+
+  const hasAnyUpload = Object.values(state.qgisSlotMeta).some((m) => m.status === 'uploaded');
+  const resetAllBtn = document.getElementById('btnResetAllQgisSlots');
+  if (resetAllBtn) {
+    resetAllBtn.classList.toggle('hidden', !hasAnyUpload);
+  }
+
+  container.innerHTML = '';
+
+  QGIS_SLOT_DEFS.forEach((slot) => {
+    const meta = state.qgisSlotMeta[slot.key] || { status: 'empty', fileName: '', count: 0, error: '' };
+    const card = document.createElement('div');
+    const isLoaded = meta.status === 'uploaded' || meta.status === 'file';
+    card.className = `qgis-slot-card ${
+      meta.status === 'error'
+        ? 'is-error'
+        : meta.status === 'loading'
+        ? 'is-loading'
+        : isLoaded
+        ? 'is-loaded'
+        : 'is-empty'
+    }`;
+
+    let statusText = 'Slot kosong (pakai simulasi)';
+    if (slot.key === 'layerTambahan' && meta.status === 'empty') {
+      statusText = 'Slot kosong (opsional)';
+    } else if (meta.status === 'loading') {
+      statusText = 'Memproses berkas QGIS...';
+    } else if (meta.status === 'uploaded') {
+      statusText = `Terisi: ${meta.count} fitur (${meta.fileName})`;
+    } else if (meta.status === 'file') {
+      statusText = `Aktif: ${meta.count} fitur dari ${meta.fileName}`;
+    } else if (meta.status === 'error') {
+      statusText = `Gagal: ${meta.error}`;
+    }
+
+    const head = document.createElement('div');
+    head.className = 'qgis-slot-head';
+    const title = document.createElement('span');
+    title.className = 'qgis-slot-title';
+    title.textContent = slot.label;
+    const geom = document.createElement('span');
+    geom.className = 'qgis-slot-geom';
+    geom.textContent = slot.geometryLabel;
+    head.append(title, geom);
+
+    const pathEl = document.createElement('div');
+    pathEl.className = 'qgis-slot-path';
+    pathEl.textContent = slot.filePath;
+
+    const statusEl = document.createElement('div');
+    statusEl.className = 'qgis-slot-status';
+    statusEl.textContent = statusText;
+
+    const actions = document.createElement('div');
+    actions.className = 'qgis-slot-actions';
+
+    const inputId = `inpQgisSlot_${slot.key}`;
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.id = inputId;
+    fileInput.className = 'sr-only';
+    fileInput.tabIndex = -1;
+    fileInput.accept = '.zip,.geojson,.json,.shp';
+    fileInput.setAttribute('aria-label', `Pilih berkas QGIS untuk ${slot.label}`);
+    fileInput.addEventListener('change', async (e) => {
+      const pickedFile = e.target.files?.[0];
+      e.target.value = '';
+      if (!pickedFile) return;
+      await handleQgisSlotUpload(slot.key, pickedFile);
+    });
+
+    const pickBtn = document.createElement('button');
+    pickBtn.type = 'button';
+    pickBtn.className = 'qgis-pick-btn';
+    pickBtn.disabled = meta.status === 'loading';
+    pickBtn.textContent = isLoaded ? 'Ganti SHP / GeoJSON' : 'Isi SHP (.zip) / GeoJSON';
+    pickBtn.addEventListener('click', () => fileInput.click());
+
+    actions.append(fileInput, pickBtn);
+
+    if (meta.status === 'uploaded' || meta.status === 'error') {
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'qgis-clear-btn';
+      clearBtn.textContent = 'Kosongkan';
+      clearBtn.addEventListener('click', () => resetSingleQgisSlot(slot.key));
+      actions.append(clearBtn);
+    }
+
+    card.append(head, pathEl, statusEl, actions);
+    container.appendChild(card);
+  });
+}
+
+async function handleQgisSlotUpload(slotKey, file) {
+  state.qgisSlotMeta[slotKey] = {
+    status: 'loading',
+    fileName: file.name,
+    count: 0,
+    error: '',
+  };
+  renderQgisSlots();
+
+  try {
+    const result = await parseQgisSlotFile(slotKey, file);
+
+    if (slotKey === 'kecamatan') {
+      state.kecamatanGeoJSON = result.data;
+      state.sources.kecamatan = 'upload';
+    } else if (slotKey === 'kebun') {
+      state.kebunGeoJSON = result.data;
+      state.sources.kebun = 'upload';
+      populateKebunRouteDropdown();
+    } else if (slotKey === 'jalan') {
+      state.jalanGeoJSON = result.data;
+      state.sources.jalan = 'upload';
+    } else if (slotKey === 'pengepul') {
+      state.pengepulRecords = result.data;
+      state.sources.pengepul = 'upload';
+    } else if (slotKey === 'layerTambahan') {
+      state.customOverlayGeoJSON = result.data;
+      state.sources.layerTambahan = 'upload';
+      const chkCustom = document.getElementById('chkLayerCustom');
+      if (chkCustom) {
+        chkCustom.checked = true;
+        mapRenderer.setOverlayVisibility('customOverlay', true);
+      }
+    }
+
+    state.qgisSlotMeta[slotKey] = {
+      status: 'uploaded',
+      fileName: result.fileName,
+      count: result.featureCount,
+      error: '',
+    };
+
+    updateStatusBadges();
+    renderQgisSlots();
+    recomputeAndRender();
+
+    const slotLabel = QGIS_SLOT_DEFS.find((s) => s.key === slotKey)?.label || slotKey;
+    showToast(`Slot ${slotLabel} terisi (${result.featureCount} fitur dari ${result.fileName}).`);
+  } catch (err) {
+    state.qgisSlotMeta[slotKey] = {
+      status: 'error',
+      fileName: file.name,
+      count: 0,
+      error: err?.message || 'Berkas gagal dibaca.',
+    };
+    renderQgisSlots();
+    showToast(err?.message || 'Gagal memuat berkas QGIS.', 'error');
+  }
+}
+
+async function resetSingleQgisSlot(slotKey) {
+  const [spatialRes, pengepulRes] = await Promise.all([loadSpatialLayers(), fetchPengepul()]);
+  if (slotKey === 'kecamatan') {
+    state.kecamatanGeoJSON = spatialRes.kecamatan;
+    state.sources.kecamatan = spatialRes.sources.kecamatan;
+  } else if (slotKey === 'kebun') {
+    state.kebunGeoJSON = spatialRes.kebun;
+    state.sources.kebun = spatialRes.sources.kebun;
+    populateKebunRouteDropdown();
+  } else if (slotKey === 'jalan') {
+    state.jalanGeoJSON = spatialRes.jalan;
+    state.sources.jalan = spatialRes.sources.jalan;
+  } else if (slotKey === 'pengepul') {
+    state.pengepulRecords = pengepulRes.records;
+    state.sources.pengepul = pengepulRes.source;
+  } else if (slotKey === 'layerTambahan') {
+    state.customOverlayGeoJSON = spatialRes.layerTambahan || { type: 'FeatureCollection', features: [] };
+    state.sources.layerTambahan = spatialRes.sources.layerTambahan || 'kosong';
+  }
+
+  syncQgisSlotMetaFromLoadedData(slotKey);
+  updateStatusBadges();
+  renderQgisSlots();
+  recomputeAndRender();
+
+  const slotLabel = QGIS_SLOT_DEFS.find((s) => s.key === slotKey)?.label || slotKey;
+  showToast(`Slot ${slotLabel} dikosongkan ke sumber bawaan.`, 'warn');
 }
 
 // ============================================================================

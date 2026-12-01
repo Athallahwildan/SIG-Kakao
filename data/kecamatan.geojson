@@ -1,0 +1,13 @@
+{
+  "type": "FeatureCollection",
+  "name": "kecamatan",
+  "_slot": {
+    "status": "kosong",
+    "deskripsi": "Slot batas 11 kecamatan Kabupaten Pesawaran hasil ekspor QGIS (EPSG:4326). Isi array 'features' atau timpa file ini langsung dari QGIS.",
+    "geometri": "Polygon | MultiPolygon",
+    "crs": "EPSG:4326",
+    "atribut_wajib": ["nama_kecamatan", "lereng_persen", "elevasi_mdpl"],
+    "atribut_opsional": ["kode_kec", "luas_ha", "luas_kakao_ha", "produksi_ton"]
+  },
+  "features": []
+}

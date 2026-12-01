@@ -1,0 +1,13 @@
+{
+  "type": "FeatureCollection",
+  "name": "pengepul",
+  "_slot": {
+    "status": "kosong",
+    "deskripsi": "Slot titik pengepul dan koperasi kakao hasil ekspor QGIS (EPSG:4326). Dipakai otomatis jika Supabase belum dihubungkan.",
+    "geometri": "Point",
+    "crs": "EPSG:4326",
+    "atribut_wajib": ["nama", "kecamatan"],
+    "atribut_opsional": ["id", "jenis", "alamat", "kapasitas_ton_bln", "harga_per_kg", "kontak"]
+  },
+  "features": []
+}

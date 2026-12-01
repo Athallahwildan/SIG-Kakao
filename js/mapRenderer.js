@@ -23,6 +23,7 @@ export class MapRenderer {
       kecamatan: null,
       kecamatanLabels: null,
       jalan: null,
+      customOverlay: null,
       bufferOuter: null,
       bufferInner: null,
       spiderLines: null,
@@ -36,6 +37,7 @@ export class MapRenderer {
       kecamatan: true,
       labels: true,
       jalan: true,
+      customOverlay: true,
       kebun: true,
       pengepul: true,
       buffer: false,
@@ -72,6 +74,9 @@ export class MapRenderer {
 
     this.map.createPane('paneJalan');
     this.map.getPane('paneJalan').style.zIndex = 430;
+
+    this.map.createPane('paneCustom');
+    this.map.getPane('paneCustom').style.zIndex = 435;
 
     this.map.createPane('paneRoute');
     this.map.getPane('paneRoute').style.zIndex = 445;
@@ -121,6 +126,7 @@ export class MapRenderer {
     this.layers.bufferOuter = L.layerGroup();
     this.layers.bufferInner = L.layerGroup();
     this.layers.jalan = L.layerGroup().addTo(this.map);
+    this.layers.customOverlay = L.layerGroup().addTo(this.map);
     this.layers.spiderLines = L.layerGroup();
     this.layers.activeRoute = L.layerGroup().addTo(this.map);
     this.layers.kebun = L.layerGroup().addTo(this.map);
@@ -202,6 +208,7 @@ export class MapRenderer {
     if (layerKey === 'kecamatan') toggle(this.layers.kecamatan, visible);
     if (layerKey === 'labels') toggle(this.layers.kecamatanLabels, visible);
     if (layerKey === 'jalan') toggle(this.layers.jalan, visible);
+    if (layerKey === 'customOverlay') toggle(this.layers.customOverlay, visible);
     if (layerKey === 'kebun') toggle(this.layers.kebun, visible);
     if (layerKey === 'pengepul') toggle(this.layers.pengepul, visible);
     if (layerKey === 'buffer') {
@@ -245,6 +252,7 @@ export class MapRenderer {
     activePeriod,
     kecamatanGeoJSON,
     jalanGeoJSON,
+    customOverlayGeoJSON,
     suitabilityMap,
     rainfallLookup,
     kebunAnalysis,
@@ -259,11 +267,68 @@ export class MapRenderer {
 
     this._renderKecamatan(activeProduct, activePeriod, kecamatanGeoJSON, suitabilityMap, rainfallLookup, kebunAnalysis, dssPriorities);
     this._renderJalan(jalanGeoJSON);
+    this._renderCustomOverlay(customOverlayGeoJSON);
     this._renderBuffers(buffers, activeProduct);
     this._renderSpiderLines(kebunAnalysis, activeProduct);
     this._renderKebun(kebunAnalysis, activeProduct);
     this._renderPengepul(pengepulRecords);
     this._updateLegend(activeProduct, activePeriod, bufferInnerKm, bufferOuterKm);
+  }
+
+  _escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  _renderCustomOverlay(customGeoJSON) {
+    const L = window.L;
+    this.layers.customOverlay.clearLayers();
+    if (!customGeoJSON || !Array.isArray(customGeoJSON.features) || customGeoJSON.features.length === 0) {
+      return;
+    }
+
+    const layer = L.geoJSON(customGeoJSON, {
+      pane: 'paneCustom',
+      style: () => ({
+        color: '#0F766E',
+        weight: 2,
+        opacity: 0.9,
+        fillColor: '#14B8A6',
+        fillOpacity: 0.18,
+        dashArray: '5, 4',
+      }),
+      pointToLayer: (feature, latlng) =>
+        L.circleMarker(latlng, {
+          radius: 6,
+          color: '#FFFFFF',
+          weight: 1.5,
+          fillColor: '#0F766E',
+          fillOpacity: 0.92,
+          pane: 'paneCustom',
+        }),
+      onEachFeature: (feature, lyr) => {
+        const props = feature.properties || {};
+        const entries = Object.entries(props).slice(0, 8);
+        const rowsHtml =
+          entries.length > 0
+            ? entries
+                .map(
+                  ([k, v]) =>
+                    `<div class="tooltip-row"><span>${this._escapeHtml(k)}</span><strong>${this._escapeHtml(v ?? '-')}</strong></div>`
+                )
+                .join('')
+            : '<div class="tooltip-row"><span>Atribut</span><strong>Tidak ada atribut</strong></div>';
+        lyr.bindPopup(
+          `<div class="custom-map-tooltip"><div class="tooltip-title">Layer Tambahan QGIS</div>${rowsHtml}</div>`,
+          { maxWidth: 260 }
+        );
+      },
+    });
+
+    layer.addTo(this.layers.customOverlay);
   }
 
   _renderKecamatan(activeProduct, activePeriod, kecamatanGeoJSON, suitabilityMap, rainfallLookup, kebunAnalysis, dssPriorities) {
