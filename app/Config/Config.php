@@ -90,6 +90,9 @@ class Config
     public static function baseUrl(): string
     {
         $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php');
+        if ($scriptName === '/api/index.php') {
+            return '';
+        }
         $dir = rtrim(dirname($scriptName), '/');
         return ($dir === '' || $dir === '.') ? '' : $dir;
     }
