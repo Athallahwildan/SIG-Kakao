@@ -43,13 +43,14 @@ Aplikasi **WebGIS Kesesuaian Lahan Kakao dan Aksesibilitas Kebun ke Pengepul di 
 
 ## Sumber Data Spasial & Temporal
 
-| Layer / Data | Tipe & CRS | Sumber Data |
-| :--- | :--- | :--- |
-| Batas Administrasi 11 Kecamatan & Kab. Pesawaran | `MultiPolygon` (`EPSG:4326`) | Peta RBI Badan Informasi Geospasial (BIG) |
-| Jaringan Jalan Kabupaten Pesawaran | `MultiLineString` (`EPSG:4326`) | Peta RBI BIG |
-| Sebaran Sentra Kebun Kakao | `MultiPolygon` (`EPSG:4326`) | Digitasi & Pengolahan QGIS (Kelompok IK-02) |
-| Titik Pengepul Kakao | `Point` (`EPSG:4326`) | Survei & Database PostGIS Supabase (`public.pengepul`) |
-| Curah Hujan Bulanan (5 Tahun / 60 Periode) | Tabel Bulanan (`mm/bulan`) | CHIRPS v2.0 via HDX WFP (`adm_level = 2`, `PCODE ID1809`) |
+| Kategori | Layer / Data | Tipe & CRS | Tahun | Sumber Data |
+| :--- | :--- | :--- | :---: | :--- |
+| Terbuka 1 | Batas Administrasi 11 Kecamatan Kab. Pesawaran | Poligon (`EPSG:4326`) | 2024 | [Badan Informasi Geospasial (BIG)](https://tanahair.indonesia.go.id/portal-web/) |
+| Terbuka 2 | Jaringan Jalan Kabupaten Pesawaran | Garis (`EPSG:4326`) | 2020 | [LapakGIS](https://www.lapakgis.com/2020/05/shapefile-provinsi-lampung-terbaru.html) |
+| Terbuka 3 | Data Luas Areal Perkebunan Kakao Kab. Pesawaran | Tabel CSV (Non-Spasial) | 2023 | [Badan Pusat Statistik (BPS)](https://www.bps.go.id/id/publication/2024/11/29/ed255aff0c9059f388ffb7e1de/statistik-kakao-indonesia-2023.html) |
+| Digitasi 1 | Titik Pengepul Kakao Kab. Pesawaran | Titik (`EPSG:4326`, PostGIS Supabase) | 2026 | Digitasi Manual via [Google Maps](https://www.google.com/maps) |
+| Digitasi 2 | Poligon Area Kebun Kakao Kab. Pesawaran | Poligon (`EPSG:4326`) | 2026 | Digitasi Manual via [Google Maps](https://www.google.com/maps) |
+| Dinamis 1 | Curah Hujan Bulanan | Tabel Bulanan (`mm/bulan`) | 2021–2026 | [CHIRPS](https://www.chc.ucsb.edu/data/chirps3) (via HDX WFP `ID1809`) |
 
 ---
 

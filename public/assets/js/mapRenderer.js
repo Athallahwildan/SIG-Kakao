@@ -59,6 +59,10 @@ export class MapRenderer {
       zoomControl: false,
     });
 
+    if (this.map.attributionControl) {
+      this.map.attributionControl.setPrefix('Sumber: BIG · LapakGIS · BPS · Google Maps · CHIRPS');
+    }
+
     this.map.createPane('paneKecamatan').style.zIndex = 410;
     this.map.createPane('paneBuffer').style.zIndex = 420;
     this.map.createPane('paneJalan').style.zIndex = 430;
@@ -597,6 +601,15 @@ export class MapRenderer {
         </div>`;
     }
 
+    const sourceByProduct = {
+      P1: 'BIG (2024), LapakGIS (2020), Digitasi Google Maps (2026)',
+      P2: 'BIG (2024), BPS (2023), CHIRPS',
+      P3: 'BIG (2024), CHIRPS',
+      P4: 'BIG (2024), Digitasi Google Maps (2026), CHIRPS',
+      P5: 'BIG (2024), CHIRPS',
+    };
+    const legendSource = sourceByProduct[activeProduct] || sourceLabel;
+
     el.classList.toggle('is-collapsed', this.legendCollapsed);
     el.innerHTML = `
       <button type="button" class="legend-header-btn" id="btnToggleLegend" aria-expanded="${!this.legendCollapsed}">
@@ -611,14 +624,13 @@ export class MapRenderer {
         <div class="legend-divider"></div>
         <div class="legend-symbols">
           <span><i class="sym-kebun"></i> Kebun (${kebunCount})</span>
-          <span><i class="sym-kop">K</i> Koperasi</span>
           <span><i class="sym-pg">P</i> Pengepul</span>
         </div>
         <div class="legend-meta">
           <div><strong>Satuan:</strong> ${prod.unit}</div>
           <div><strong>Metode:</strong> ${prod.classification}</div>
           <div><strong>Periode:</strong> ${activePeriod} (${periodRangeText})</div>
-          <div><strong>Sumber:</strong> ${sourceLabel} · CRS WGS 84</div>
+          <div><strong>Sumber:</strong> ${legendSource} · WGS 84</div>
         </div>
       </div>
     `;
