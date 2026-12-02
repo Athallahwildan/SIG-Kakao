@@ -228,10 +228,19 @@ class SupabaseClient
             curl_setopt($ch, CURLOPT_TIMEOUT, 8);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
             $caInfo = (string) ini_get('curl.cainfo');
-            if ($caInfo === '' || !is_file($caInfo)) {
-                curl_setopt($ch, CURLOPT_CAINFO, '');
-                if (defined('CURLSSLOPT_NATIVE_CA')) {
-                    curl_setopt($ch, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+            if (PHP_OS_FAMILY === 'Windows') {
+                if ($caInfo === '' || !is_file($caInfo)) {
+                    curl_setopt($ch, CURLOPT_CAINFO, '');
+                    if (defined('CURLSSLOPT_NATIVE_CA')) {
+                        curl_setopt($ch, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+                    }
+                }
+            } elseif ($caInfo !== '' && !is_file($caInfo)) {
+                foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt', '/etc/ssl/ca-bundle.pem'] as $bundle) {
+                    if (is_file($bundle)) {
+                        curl_setopt($ch, CURLOPT_CAINFO, $bundle);
+                        break;
+                    }
                 }
             }
             if ($payload !== null) {

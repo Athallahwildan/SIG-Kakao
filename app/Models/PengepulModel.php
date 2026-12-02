@@ -250,8 +250,11 @@ class PengepulModel
 
         if ($this->supabase->isConfigured() && ctype_digit($id)) {
             $res = $this->supabase->delete(Config::TABLE_PENGEPUL, 'id=eq.' . $id);
-            if ($res['ok']) {
+            if ($res['ok'] && is_array($res['data']) && count($res['data']) > 0) {
                 return ['id' => $id, 'persistedTo' => 'supabase'];
+            }
+            if ($res['ok']) {
+                throw new \RuntimeException('Data pengepul tidak terhapus di Supabase (0 baris terdampak — periksa ID atau policy DELETE RLS).');
             }
             throw new \RuntimeException('Gagal menghapus data di Supabase: ' . ($res['error'] ?? 'HTTP ' . $res['status']));
         }

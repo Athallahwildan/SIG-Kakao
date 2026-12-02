@@ -162,7 +162,9 @@ class KebunModel
                     'warning' => null,
                 ];
             }
-            $warning = 'Supabase gagal memperbarui tabel kebun_kakao (' . ($res['error'] ?? 'HTTP ' . $res['status']) . '), perubahan disimpan ke penyimpanan lokal.';
+            $warning = $res['ok']
+                ? 'Supabase tidak memperbarui baris pada tabel kebun_kakao (0 baris terdampak — pastikan policy UPDATE RLS aktif), perubahan disimpan ke penyimpanan lokal.'
+                : 'Supabase gagal memperbarui tabel kebun_kakao (' . ($res['error'] ?? 'HTTP ' . $res['status']) . '), perubahan disimpan ke penyimpanan lokal.';
         }
 
         $feature = $this->buildFeature($id, $sanitized['props'], $sanitized['geometry'], true);
@@ -206,7 +208,7 @@ class KebunModel
         $warning = null;
         if ($this->supabase->isConfigured() && ctype_digit($id)) {
             $res = $this->supabase->delete(Config::TABLE_KEBUN, 'id=eq.' . $id);
-            if ($res['ok']) {
+            if ($res['ok'] && is_array($res['data']) && count($res['data']) > 0) {
                 $this->clearLocalEntry($id);
                 return [
                     'id' => $id,
@@ -214,7 +216,9 @@ class KebunModel
                     'warning' => null,
                 ];
             }
-            $warning = 'Supabase gagal menghapus pada tabel kebun_kakao (' . ($res['error'] ?? 'HTTP ' . $res['status']) . '), data ditandai terhapus di penyimpanan lokal.';
+            $warning = $res['ok']
+                ? 'Supabase tidak menghapus baris (0 baris terdampak — pastikan policy DELETE RLS aktif pada tabel kebun_kakao), data ditandai terhapus di penyimpanan lokal.'
+                : 'Supabase gagal menghapus pada tabel kebun_kakao (' . ($res['error'] ?? 'HTTP ' . $res['status']) . '), data ditandai terhapus di penyimpanan lokal.';
         }
 
         $local = $this->readLocalStore();
