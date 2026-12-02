@@ -19,43 +19,47 @@ class ApiController extends Controller
      */
     public function bootstrap(): void
     {
-        $supabase = new SupabaseClient();
-        $wilayahModel = new WilayahModel();
-        $pengepulModel = new PengepulModel($supabase);
-        $curahHujanModel = new CurahHujanModel($supabase);
+        try {
+            $supabase = new SupabaseClient();
+            $wilayahModel = new WilayahModel($supabase);
+            $pengepulModel = new PengepulModel($supabase);
+            $curahHujanModel = new CurahHujanModel($supabase);
 
-        $spatial = $wilayahModel->getSpatialLayers();
-        $pengepul = $pengepulModel->getAll();
-        $rainfall = $curahHujanModel->getAll();
+            $spatial = $wilayahModel->getSpatialLayers(true);
+            $pengepul = $pengepulModel->getAll();
+            $rainfall = $curahHujanModel->getAll();
 
-        $isDbLive = ($pengepul['source'] === 'supabase' || $rainfall['source'] === 'supabase');
-        $creds = SupabaseClient::getCredentials();
+            $isDbLive = ($pengepul['source'] === 'supabase' || $rainfall['source'] === 'supabase' || $spatial['sources']['kebun'] === 'supabase');
+            $creds = SupabaseClient::getCredentials();
 
-        $this->json([
-            'ok' => true,
-            'data' => [
-                'kecamatan' => $spatial['kecamatan'],
-                'kebun' => $spatial['kebun'],
-                'jalan' => $spatial['jalan'],
-                'layerTambahan' => $spatial['layerTambahan'],
-                'pengepul' => $pengepul['records'],
-                'rainfall' => $rainfall['records'],
-            ],
-            'sources' => [
-                'db' => $isDbLive ? 'supabase' : 'simulasi',
-                'kecamatan' => $spatial['sources']['kecamatan'],
-                'kebun' => $spatial['sources']['kebun'],
-                'jalan' => $spatial['sources']['jalan'],
-                'layerTambahan' => $spatial['sources']['layerTambahan'],
-                'pengepul' => $pengepul['source'],
-                'curahHujan' => $rainfall['source'],
-            ],
-            'supabase' => [
-                'configured' => $supabase->isConfigured(),
-                'url' => $creds['url'],
-                'error' => $pengepulModel->getLastSupabaseError(),
-            ],
-        ]);
+            $this->json([
+                'ok' => true,
+                'data' => [
+                    'kecamatan' => $spatial['kecamatan'],
+                    'kebun' => $spatial['kebun'],
+                    'jalan' => $spatial['jalan'],
+                    'layerTambahan' => $spatial['layerTambahan'],
+                    'pengepul' => $pengepul['records'],
+                    'rainfall' => $rainfall['records'],
+                ],
+                'sources' => [
+                    'db' => $isDbLive ? 'supabase' : 'simulasi',
+                    'kecamatan' => $spatial['sources']['kecamatan'],
+                    'kebun' => $spatial['sources']['kebun'],
+                    'jalan' => $spatial['sources']['jalan'],
+                    'layerTambahan' => $spatial['sources']['layerTambahan'],
+                    'pengepul' => $pengepul['source'],
+                    'curahHujan' => $rainfall['source'],
+                ],
+                'supabase' => [
+                    'configured' => $supabase->isConfigured(),
+                    'url' => $creds['url'],
+                    'error' => $pengepulModel->getLastSupabaseError(),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'Bootstrap error: ' . $e->getMessage()], 500);
+        }
     }
 
     /**

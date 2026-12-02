@@ -3,12 +3,17 @@
  * Klien komunikasi Frontend (HTML/JS murni) <-> PHP MVC ApiController
  */
 
-function apiUrl(path) {
-  // Resolve otomatis ke root folder `public/` tempat index.php berada
-  // (jalan di http://localhost:8000/, http://webgis-kakao.test/, maupun subfolder /public/)
+function staticUrl(path) {
   const rootUrl = new URL('../..', import.meta.url);
   const cleanPath = String(path || '').replace(/^\/+/, '');
   return new URL(cleanPath, rootUrl).href;
+}
+
+function apiUrl(path) {
+  // Gunakan ?route=/api/... agar 100% kompatibel di Vercel (vercel-php), Apache, maupun php -S
+  const rootUrl = new URL('../..', import.meta.url);
+  const cleanPath = '/' + String(path || '').replace(/^\/+/, '');
+  return new URL('?route=' + encodeURIComponent(cleanPath), rootUrl).href;
 }
 
 async function parseJsonResponse(resp) {
@@ -19,9 +24,31 @@ async function parseJsonResponse(resp) {
   return json;
 }
 
+async function resolveStaticGeoJson(layerOrRef) {
+  if (layerOrRef && typeof layerOrRef.staticFile === 'string') {
+    const resp = await fetch(staticUrl(layerOrRef.staticFile));
+    if (!resp.ok) {
+      throw new Error(`Gagal memuat ${layerOrRef.staticFile} (HTTP ${resp.status})`);
+    }
+    return resp.json();
+  }
+  return layerOrRef;
+}
+
 export async function fetchBootstrapData() {
   const resp = await fetch(apiUrl('/api/bootstrap'), { cache: 'no-store' });
-  return parseJsonResponse(resp);
+  const json = await parseJsonResponse(resp);
+  if (json?.data) {
+    const [kecamatan, jalan, layerTambahan] = await Promise.all([
+      resolveStaticGeoJson(json.data.kecamatan),
+      resolveStaticGeoJson(json.data.jalan),
+      resolveStaticGeoJson(json.data.layerTambahan),
+    ]);
+    json.data.kecamatan = kecamatan;
+    json.data.jalan = jalan;
+    json.data.layerTambahan = layerTambahan;
+  }
+  return json;
 }
 
 export async function createPengepul(payload) {
