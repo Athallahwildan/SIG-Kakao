@@ -10,10 +10,7 @@ if (ob_get_level() === 0) {
 /**
  * public/index.php
  * Front Controller PHP Native MVC — WebGIS Kakao Kabupaten Pesawaran (IK-02)
- *
- * Cara menjalankan cepat di lokal:
- *   php -S localhost:8000 -t public
- * Atau arahkan Document Root Laragon / XAMPP ke folder `public/`.
+ 
  */
 
 // 1. Jika dijalankan via PHP built-in server (`php -S`), layani file statis langsung

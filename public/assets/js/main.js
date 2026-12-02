@@ -55,6 +55,7 @@ const state = {
   selectedKecamatan: null,
   selectedKebunId: null,
   activeRoute: null,
+  routeRequestSeq: 0,
   isPickingPengepulCoord: false,
   activeManagePanel: 'kebun',
   kebunDraftGeometry: null,
@@ -117,7 +118,6 @@ async function loadAllData() {
       src.curahHujan === 'supabase';
 
     rebuildPeriods();
-    updateDataStatusBadge();
     recomputeAndRender();
     renderDefaultInspector();
   } catch (err) {
@@ -274,13 +274,6 @@ function recomputeAndRender() {
   }
 }
 
-function updateDataStatusBadge() {
-  const badge = document.getElementById('badgeDataStatus');
-  if (!badge) return;
-  badge.className = `status-pill ${state.isRealSpatial ? 'is-real' : 'is-sim'}`;
-  badge.innerHTML = `<i class="dot" aria-hidden="true"></i> ${state.isRealSpatial ? 'DATA: ASLI' : 'DATA: SIMULASI'}`;
-}
-
 function updateProductBanner() {
   const prod = MAP_PRODUCTS[state.activeProduct] || MAP_PRODUCTS.P1;
   document.getElementById('bannerProdCode').textContent = prod.code;
@@ -431,7 +424,7 @@ function renderKecamatanInspector(nama) {
   `;
 }
 
-function handleSelectKebun(kebun) {
+function handleSelectKebun(kebun, { showRoute = false } = {}) {
   state.selectedKecamatan = kebun.kecamatan;
   state.selectedKebunId = kebun.id;
   const sel = document.getElementById('selChartKecamatan');
@@ -440,6 +433,9 @@ function handleSelectKebun(kebun) {
   if (routeSel) routeSel.value = kebun.id;
   switchTab('tabDss');
   updateChart();
+
+  const hasActiveRouteForKebun =
+    String(state.activeRoute?.kebunId || '') === String(kebun.id);
 
   document.getElementById('inspectorBadge').textContent = 'Sentra Kebun';
   document.getElementById('inspectorContent').innerHTML = `
@@ -453,9 +449,13 @@ function handleSelectKebun(kebun) {
     </div>
     <div class="insp-actions">
       <button type="button" id="btnShowKebunRoute" class="btn-primary">Lihat Rute Terdekat</button>
-      <button type="button" id="btnClearKebunRoute" class="btn-secondary">Hapus Rute</button>
+      <button type="button" id="btnClearKebunRoute" class="btn-secondary ${hasActiveRouteForKebun ? '' : 'hidden'}">Hapus Rute</button>
     </div>
-    <div id="kebunRouteInfo" class="route-summary-box hidden"></div>
+    <div id="kebunRouteInfo" class="route-summary-box ${hasActiveRouteForKebun ? '' : 'hidden'}">${
+      hasActiveRouteForKebun && state.activeRoute?.routeResult
+        ? renderRouteSummaryHtml(kebun, state.activeRoute.routeResult)
+        : ''
+    }</div>
     <div class="insp-actions">
       <button type="button" id="btnEditSelectedKebun" class="btn-secondary">Ubah Data</button>
       <button type="button" id="btnDeleteSelectedKebun" class="btn-danger-ghost">Hapus</button>
@@ -480,9 +480,8 @@ function handleSelectKebun(kebun) {
           (f) => String(f.properties?.id) !== String(kebun.id)
         );
       }
-      if (String(state.activeRoute?.kebunId) === String(kebun.id)) {
-        clearNearestRouteState();
-      }
+      state.selectedKebunId = null;
+      clearNearestRouteState();
       if (document.getElementById('inpKbId')?.value === String(kebun.id)) {
         resetKebunForm();
       }
@@ -498,7 +497,9 @@ function handleSelectKebun(kebun) {
     }
   });
 
-  showNearestRouteForKebun(kebun);
+  if (showRoute) {
+    showNearestRouteForKebun(kebun);
+  }
 }
 
 function populateRouteKebunSelect() {
@@ -569,11 +570,16 @@ async function showNearestRouteForKebun(kebun) {
     inspRouteInfo.innerHTML = '<span class="helper-text">Menghitung rute terdekat...</span>';
   }
 
+  const reqSeq = ++state.routeRequestSeq;
+
   try {
     const routeResult = await fetchOSRMRoute(
       { lat: kebun.lat, lng: kebun.lng },
       { lat: kebun.nearestPengepul.lat, lng: kebun.nearestPengepul.lng }
     );
+    if (reqSeq !== state.routeRequestSeq) {
+      return;
+    }
 
     state.activeRoute = { kebunId: kebun.id, routeResult };
     mapRenderer.renderNearestRoute(routeResult, kebun, kebun.nearestPengepul);
@@ -586,9 +592,13 @@ async function showNearestRouteForKebun(kebun) {
     if (inspRouteInfo && String(state.selectedKebunId) === String(kebun.id)) {
       inspRouteInfo.classList.remove('hidden');
       inspRouteInfo.innerHTML = html;
+      document.getElementById('btnClearKebunRoute')?.classList.remove('hidden');
     }
     document.getElementById('btnResetNearestRoute')?.classList.remove('hidden');
   } catch (err) {
+    if (reqSeq !== state.routeRequestSeq) {
+      return;
+    }
     showToast(err?.message || 'Gagal menghitung rute terdekat.', 'error');
   } finally {
     if (findBtn) {
@@ -599,9 +609,11 @@ async function showNearestRouteForKebun(kebun) {
 }
 
 function clearNearestRouteState() {
+  state.routeRequestSeq += 1;
   state.activeRoute = null;
   if (mapRenderer) mapRenderer.clearNearestRoute();
   document.getElementById('btnResetNearestRoute')?.classList.add('hidden');
+  document.getElementById('btnClearKebunRoute')?.classList.add('hidden');
   const summaryBox = document.getElementById('routeSummaryBox');
   if (summaryBox) {
     summaryBox.classList.add('hidden');
@@ -1050,7 +1062,7 @@ function bindEvents() {
     }
     const kebun = state.kebunAnalysis?.items?.find((k) => String(k.id) === String(kebunId));
     if (kebun) {
-      handleSelectKebun(kebun);
+      handleSelectKebun(kebun, { showRoute: true });
     }
   });
 
