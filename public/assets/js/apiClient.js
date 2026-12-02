@@ -18,8 +18,11 @@ function apiUrl(path) {
 
 async function parseJsonResponse(resp) {
   const json = await resp.json().catch(() => null);
-  if (!resp.ok || !json || json.ok === false) {
-    throw new Error(json?.error || `HTTP ${resp.status}`);
+  if (!json) {
+    throw new Error(`Respons server tidak valid (HTTP ${resp.status})`);
+  }
+  if (!resp.ok || json.ok === false) {
+    throw new Error(json.error || `HTTP ${resp.status}`);
   }
   return json;
 }

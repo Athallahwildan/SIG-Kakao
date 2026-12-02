@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+ini_set('display_errors', '0');
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+if (ob_get_level() === 0) {
+    ob_start();
+}
+
 /**
  * public/index.php
  * Front Controller PHP Native MVC — WebGIS Kakao Kabupaten Pesawaran (IK-02)

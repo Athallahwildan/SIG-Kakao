@@ -241,7 +241,7 @@ class SupabaseClient
             $response = curl_exec($ch);
             $curlErr = curl_error($ch);
             $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
+            unset($ch);
 
             if ($response === false) {
                 return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'cURL error: ' . $curlErr];

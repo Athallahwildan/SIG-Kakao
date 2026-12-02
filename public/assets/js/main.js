@@ -726,6 +726,29 @@ function computePolygonAreaHa(geometry) {
   }
 }
 
+function detectKecamatanFromGeometry(geometry) {
+  const turf = window.turf;
+  const features = state.kecamatanGeoJSON?.features;
+  if (!turf || !geometry || !Array.isArray(features) || features.length === 0) {
+    return '';
+  }
+  try {
+    const centerPt = turf.centroid({ type: 'Feature', properties: {}, geometry });
+    for (const feat of features) {
+      if (feat?.geometry && turf.booleanPointInPolygon(centerPt, feat)) {
+        const p = feat.properties || {};
+        const name = p.nama_kecamatan || p.NAMOBJ || p.WADMKC || '';
+        if (String(name).trim() !== '') {
+          return String(name).trim();
+        }
+      }
+    }
+  } catch {
+    // Biarkan backend fallback mendeteksi kecamatan bila gagal
+  }
+  return '';
+}
+
 function getOuterRingCount(geometry) {
   if (!geometry?.coordinates) return 0;
   let ring = [];
@@ -1151,10 +1174,11 @@ function bindEvents() {
     }
 
     const id = document.getElementById('inpKbId').value.trim();
+    const selectedKecamatan = document.getElementById('inpKbKecamatan').value;
     const payload = {
       id,
       nama: document.getElementById('inpKbNama').value.trim(),
-      kecamatan: document.getElementById('inpKbKecamatan').value,
+      kecamatan: selectedKecamatan || detectKecamatanFromGeometry(geometry),
       desa: document.getElementById('inpKbDesa').value.trim() || '-',
       poktan: document.getElementById('inpKbPoktan').value.trim() || '-',
       luas_ha: Number(document.getElementById('inpKbLuas').value),

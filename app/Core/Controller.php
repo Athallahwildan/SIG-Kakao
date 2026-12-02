@@ -40,6 +40,9 @@ abstract class Controller
      */
     protected function json($payload, int $statusCode = 200): void
     {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         if (!headers_sent()) {
             http_response_code($statusCode);
             header('Content-Type: application/json; charset=utf-8');

@@ -17,6 +17,10 @@ use App\Core\SupabaseClient;
 class WilayahModel
 {
     private SupabaseClient $supabase;
+    /** @var ?array<int, array<string, mixed>> */
+    private static ?array $cachedKecamatanFeatures = null;
+    /** @var array<int, array{0: float, 1: float, 2: float, 3: float}> */
+    private static array $cachedKecamatanBboxes = [];
 
     public function __construct(?SupabaseClient $supabase = null)
     {
@@ -35,9 +39,7 @@ class WilayahModel
             $kec['data'] = $this->enrichKecamatanGeoJson($kec['data']);
         }
 
-        $kecFeatures = $allowStaticRef
-            ? self::loadKecamatanFeatures()
-            : ($kec['data']['features'] ?? []);
+        $kecFeatures = $allowStaticRef ? [] : ($kec['data']['features'] ?? []);
 
         $keb = (new KebunModel($this->supabase, $this))->getAll($kecFeatures);
 
@@ -141,12 +143,17 @@ class WilayahModel
      */
     public static function loadKecamatanFeatures(): array
     {
+        if (self::$cachedKecamatanFeatures !== null) {
+            return self::$cachedKecamatanFeatures;
+        }
         $model = new self();
         $kec = $model->loadFirstAvailableGeoJson(
             ['kecamatan.geojson', 'batas_kecamatan.geojson'],
             fn() => FallbackDataModel::getKecamatanGeoJSON()
         );
-        return $kec['data']['features'] ?? [];
+        self::$cachedKecamatanFeatures = $kec['data']['features'] ?? [];
+        self::$cachedKecamatanBboxes = [];
+        return self::$cachedKecamatanFeatures;
     }
 
     /**
@@ -156,9 +163,19 @@ class WilayahModel
      */
     public static function findKecamatanByPoint(float $lng, float $lat, array $kecFeatures, string $default = 'Gedong Tataan'): string
     {
-        foreach ($kecFeatures as $feat) {
+        foreach ($kecFeatures as $idx => $feat) {
             $geom = $feat['geometry'] ?? null;
             if (!is_array($geom)) {
+                continue;
+            }
+            $bbox = self::$cachedKecamatanBboxes[$idx] ?? null;
+            if ($bbox === null) {
+                $bbox = self::computeGeometryBbox($geom);
+                if ($bbox !== null) {
+                    self::$cachedKecamatanBboxes[$idx] = $bbox;
+                }
+            }
+            if ($bbox !== null && ($lng < $bbox[0] || $lng > $bbox[1] || $lat < $bbox[2] || $lat > $bbox[3])) {
                 continue;
             }
             if (self::pointInGeometry($lng, $lat, $geom)) {
@@ -170,6 +187,36 @@ class WilayahModel
             }
         }
         return $default;
+    }
+
+    /**
+     * @param array<string, mixed> $geometry
+     * @return ?array{0: float, 1: float, 2: float, 3: float}
+     */
+    private static function computeGeometryBbox(array $geometry): ?array
+    {
+        $type = $geometry['type'] ?? '';
+        $coords = $geometry['coordinates'] ?? [];
+        $polys = $type === 'Polygon' ? [$coords] : ($type === 'MultiPolygon' ? $coords : []);
+        if (empty($polys)) {
+            return null;
+        }
+        $minX = INF;
+        $maxX = -INF;
+        $minY = INF;
+        $maxY = -INF;
+        foreach ($polys as $rings) {
+            $outer = $rings[0] ?? [];
+            foreach ($outer as $pt) {
+                $x = (float) ($pt[0] ?? 0);
+                $y = (float) ($pt[1] ?? 0);
+                if ($x < $minX) $minX = $x;
+                if ($x > $maxX) $maxX = $x;
+                if ($y < $minY) $minY = $y;
+                if ($y > $maxY) $maxY = $y;
+            }
+        }
+        return is_finite($minX) ? [$minX, $maxX, $minY, $maxY] : null;
     }
 
     /**
