@@ -51,8 +51,10 @@ class Router
             if ($basePath !== '' && str_starts_with($uriPath, $basePath)) {
                 $uriPath = substr($uriPath, strlen($basePath)) ?: '/';
             }
-            // Hilangkan /index.php bila diakses langsung via /index.php/api/...
-            if (str_starts_with($uriPath, '/index.php')) {
+            // Hilangkan /api/index.php atau /index.php bila diakses via rewrite serverless/Apache
+            if (str_starts_with($uriPath, '/api/index.php')) {
+                $uriPath = substr($uriPath, strlen('/api/index.php')) ?: '/';
+            } elseif (str_starts_with($uriPath, '/index.php')) {
                 $uriPath = substr($uriPath, strlen('/index.php')) ?: '/';
             }
             $path = $this->normalizePath($uriPath);

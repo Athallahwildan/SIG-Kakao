@@ -2,7 +2,8 @@
   "version": 2,
   "functions": {
     "api/index.php": {
-      "runtime": "vercel-php@0.9.0"
+      "runtime": "vercel-php@0.9.0",
+      "includeFiles": "{app/**,public/**,storage/**}"
     }
   },
   "routes": [
@@ -13,6 +14,10 @@
     {
       "src": "/data/(.*)",
       "dest": "/public/data/$1"
+    },
+    {
+      "src": "/api/(.*)",
+      "dest": "/api/index.php?route=/api/$1"
     },
     {
       "src": "/(.*)",
