@@ -387,8 +387,8 @@ function renderKecamatanInspector(nama) {
         <strong>${suit.hujan_bulan_aktif_mm} mm/bln</strong>
       </div>
       <div class="insp-stat">
-        <span>Lereng / Elevasi</span>
-        <strong>${suit.lereng_persen}% · ${suit.elevasi_mdpl} mdpl</strong>
+        <span>Sentra Kebun</span>
+        <strong>${acc ? `${acc.kebunCount} kebun` : '0 kebun'}</strong>
       </div>
       <div class="insp-stat">
         <span>Akses Kebun</span>

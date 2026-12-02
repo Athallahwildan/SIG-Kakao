@@ -1,7 +1,3 @@
--- ============================================================================
--- Seed Data Awal Tabel `pengepul` dari Data QGIS (public/data/pengepul.geojson)
--- Jalankan file ini di SQL Editor Supabase SETELAH menjalankan schema.sql
--- ============================================================================
 
 TRUNCATE TABLE public.pengepul RESTART IDENTITY;
 

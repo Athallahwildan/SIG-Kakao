@@ -10,13 +10,11 @@ use App\Models\PengepulModel;
 use App\Models\WilayahModel;
 
 /**
- * ApiController.php
  * REST JSON Controller untuk komunikasi Frontend Leaflet/Chart.js <-> Model PHP <-> Supabase PostGIS
  */
 class ApiController extends Controller
 {
     /**
-     * GET /api/bootstrap
      * Memuat seluruh data awal (spasial, pengepul, curah hujan CHIRPS, & status sumber data)
      */
     public function bootstrap(): void
@@ -55,12 +53,12 @@ class ApiController extends Controller
             'supabase' => [
                 'configured' => $supabase->isConfigured(),
                 'url' => $creds['url'],
+                'error' => $pengepulModel->getLastSupabaseError(),
             ],
         ]);
     }
 
     /**
-     * POST /api/pengepul
      * Menambahkan titik pengepul baru ke Supabase PostGIS atau storage fallback lokal PHP
      */
     public function storePengepul(): void
@@ -83,7 +81,6 @@ class ApiController extends Controller
     }
 
     /**
-     * PUT /api/pengepul & POST /api/pengepul/update
      * Memperbarui data titik pengepul di Supabase PostGIS atau storage lokal PHP
      */
     public function updatePengepul(): void
@@ -107,7 +104,6 @@ class ApiController extends Controller
     }
 
     /**
-     * DELETE /api/pengepul & POST /api/pengepul/delete
      * Menghapus titik pengepul dari Supabase PostGIS atau storage lokal PHP
      */
     public function deletePengepul(): void
@@ -132,8 +128,7 @@ class ApiController extends Controller
 
     /**
      * POST /api/curah-hujan & POST /api/curah-hujan/csv
-     * Menerima JSON `rows` (dari Demo Input 1 Periode) atau unggahan file CSV CHIRPS,
-     * lalu melakukan upsert ke Supabase (`curah_hujan`) / storage fallback lokal PHP.
+     * Menerima JSON `rows` atau unggahan file CSV CHIRPS,
      */
     public function upsertRainfall(): void
     {
@@ -173,7 +168,6 @@ class ApiController extends Controller
     }
 
     /**
-     * GET /api/curah-hujan/template
      * Mengunduh berkas template CSV curah hujan CHIRPS siap isi
      */
     public function downloadCsvTemplate(): void
@@ -185,7 +179,6 @@ class ApiController extends Controller
     }
 
     /**
-     * POST /api/settings/supabase
      * Menyimpan kredensial Supabase di sisi server (storage/supabase_runtime.json)
      */
     public function saveSupabaseSettings(): void
@@ -204,7 +197,6 @@ class ApiController extends Controller
     }
 
     /**
-     * POST /api/demo/reset
      * Menghapus data demo lokal di folder storage/ (kembali ke simulasi awal)
      */
     public function resetDemoData(): void
