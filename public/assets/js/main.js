@@ -10,6 +10,9 @@ import {
   createPengepul,
   updatePengepul,
   deletePengepul,
+  createKebun,
+  updateKebun,
+  deleteKebun,
   upsertCurahHujanRows,
   resetDemoDataOnServer,
 } from './apiClient.js';
@@ -20,6 +23,7 @@ import {
   analyzeKebunAccessibility,
   generatePengepulBuffers,
   computeDSSPriorities,
+  fetchOSRMRoute,
 } from './analysis.js';
 import { MapRenderer } from './mapRenderer.js';
 import { RainfallChartManager } from './chartManager.js';
@@ -49,7 +53,15 @@ const state = {
   buffers: null,
   dssPriorities: null,
   selectedKecamatan: null,
+  selectedKebunId: null,
+  activeRoute: null,
   isPickingPengepulCoord: false,
+  activeManagePanel: 'kebun',
+  kebunDraftGeometry: null,
+  kebunOriginalGeometry: null,
+  isDrawingKebunPolygon: false,
+  kbLuasTouchedManually: false,
+  kbProduksiTouchedManually: false,
 };
 
 let mapRenderer = null;
@@ -126,6 +138,7 @@ function initSelectOptions() {
   const chartSel = document.getElementById('selChartKecamatan');
   const demoSel = document.getElementById('inpNewKecamatan');
   const pgKecSel = document.getElementById('inpPgKecamatan');
+  const kbKecSel = document.getElementById('inpKbKecamatan');
 
   KECAMATAN_LIST.forEach((k) => {
     const opt1 = document.createElement('option');
@@ -145,6 +158,13 @@ function initSelectOptions() {
       opt3.value = k.nama;
       opt3.textContent = `Kec. ${k.nama}`;
       pgKecSel.appendChild(opt3);
+    }
+
+    if (kbKecSel) {
+      const opt4 = document.createElement('option');
+      opt4.value = k.nama;
+      opt4.textContent = `Kec. ${k.nama}`;
+      kbKecSel.appendChild(opt4);
     }
   });
 }
@@ -247,6 +267,7 @@ function recomputeAndRender() {
 
   document.getElementById('countKebunBadge').textContent = String(state.kebunAnalysis.items.length);
   document.getElementById('countPengepulBadge').textContent = String(state.pengepulRecords.length);
+  populateRouteKebunSelect();
 
   if (state.selectedKecamatan) {
     renderKecamatanInspector(state.selectedKecamatan);
@@ -412,8 +433,11 @@ function renderKecamatanInspector(nama) {
 
 function handleSelectKebun(kebun) {
   state.selectedKecamatan = kebun.kecamatan;
+  state.selectedKebunId = kebun.id;
   const sel = document.getElementById('selChartKecamatan');
   if (sel) sel.value = kebun.kecamatan;
+  const routeSel = document.getElementById('selRouteKebun');
+  if (routeSel) routeSel.value = kebun.id;
   switchTab('tabDss');
   updateChart();
 
@@ -427,7 +451,167 @@ function handleSelectKebun(kebun) {
       <div class="insp-stat"><span>Pengepul Terdekat</span><strong style="font-family:var(--font-sans);font-size:11.5px">${kebun.nearestPengepul?.nama || '-'}</strong></div>
       <div class="insp-stat"><span>Est. Jarak Jalan</span><strong>${kebun.estRoadKm} km</strong></div>
     </div>
+    <div class="insp-actions">
+      <button type="button" id="btnShowKebunRoute" class="btn-primary">Lihat Rute Terdekat</button>
+      <button type="button" id="btnClearKebunRoute" class="btn-secondary">Hapus Rute</button>
+    </div>
+    <div id="kebunRouteInfo" class="route-summary-box hidden"></div>
+    <div class="insp-actions">
+      <button type="button" id="btnEditSelectedKebun" class="btn-secondary">Ubah Data</button>
+      <button type="button" id="btnDeleteSelectedKebun" class="btn-danger-ghost">Hapus</button>
+    </div>
   `;
+
+  document.getElementById('btnShowKebunRoute')?.addEventListener('click', () => {
+    showNearestRouteForKebun(kebun);
+  });
+  document.getElementById('btnClearKebunRoute')?.addEventListener('click', () => {
+    clearNearestRouteState();
+  });
+  document.getElementById('btnEditSelectedKebun')?.addEventListener('click', () => {
+    startEditKebun(kebun);
+  });
+  document.getElementById('btnDeleteSelectedKebun')?.addEventListener('click', async () => {
+    if (!window.confirm(`Hapus sentra kebun "${kebun.nama}"?`)) return;
+    try {
+      const res = await deleteKebun(kebun.id);
+      if (state.kebunGeoJSON?.features) {
+        state.kebunGeoJSON.features = state.kebunGeoJSON.features.filter(
+          (f) => String(f.properties?.id) !== String(kebun.id)
+        );
+      }
+      if (String(state.activeRoute?.kebunId) === String(kebun.id)) {
+        clearNearestRouteState();
+      }
+      if (document.getElementById('inpKbId')?.value === String(kebun.id)) {
+        resetKebunForm();
+      }
+      recomputeAndRender();
+      renderDefaultInspector();
+      const targetLabel = res.persistedTo === 'supabase' ? 'Supabase' : 'PHP Lokal';
+      showToast(`Kebun "${kebun.nama}" dihapus (${targetLabel}).`);
+      if (res.warning) {
+        showToast(res.warning, 'warn');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Gagal menghapus data kebun.', 'error');
+    }
+  });
+
+  showNearestRouteForKebun(kebun);
+}
+
+function populateRouteKebunSelect() {
+  const sel = document.getElementById('selRouteKebun');
+  if (!sel || !state.kebunAnalysis?.items) return;
+
+  const prevVal = sel.value || state.selectedKebunId || '';
+  sel.innerHTML = '<option value="">-- Pilih Sentra Kebun --</option>';
+
+  const sorted = [...state.kebunAnalysis.items].sort((a, b) =>
+    String(a.nama).localeCompare(String(b.nama), 'id')
+  );
+
+  sorted.forEach((item) => {
+    const opt = document.createElement('option');
+    opt.value = item.id;
+    opt.textContent = `${item.nama} (${item.kecamatan})`;
+    sel.appendChild(opt);
+  });
+
+  if (prevVal && sorted.some((k) => String(k.id) === String(prevVal))) {
+    sel.value = prevVal;
+  }
+}
+
+function renderRouteSummaryHtml(kebun, routeResult) {
+  const modeLabel = routeResult.isFallback
+    ? `Estimasi Garis Lurus (${routeResult.fallbackReason || 'Fallback'})`
+    : 'Rute Jalan Nyata (OSRM)';
+  const badgeClass = routeResult.isFallback ? 'is-fallback' : 'is-osrm';
+
+  return `
+    <div class="route-summary-head">
+      <span class="route-mode-pill ${badgeClass}">${modeLabel}</span>
+    </div>
+    <div class="route-summary-row"><span>Asal:</span> <strong>${kebun.nama}</strong></div>
+    <div class="route-summary-row"><span>Tujuan:</span> <strong>${kebun.nearestPengepul?.nama || '-'}</strong></div>
+    <div class="route-summary-metrics">
+      <span>Jarak: <strong>${routeResult.distanceKm} km</strong></span>
+      <span>Waktu: <strong>± ${routeResult.durationMin} menit</strong></span>
+    </div>
+  `;
+}
+
+async function showNearestRouteForKebun(kebun) {
+  if (!kebun || !kebun.nearestPengepul) {
+    showToast('Data pengepul terdekat tidak tersedia untuk kebun ini.', 'error');
+    return;
+  }
+
+  const routeSel = document.getElementById('selRouteKebun');
+  if (routeSel) routeSel.value = kebun.id;
+
+  const findBtn = document.getElementById('btnFindNearestRoute');
+  const summaryBox = document.getElementById('routeSummaryBox');
+  const inspRouteInfo = document.getElementById('kebunRouteInfo');
+
+  if (findBtn) {
+    findBtn.disabled = true;
+    findBtn.textContent = 'Mencari Rute...';
+  }
+  if (summaryBox) {
+    summaryBox.classList.remove('hidden');
+    summaryBox.innerHTML = '<span class="helper-text">Menghitung rute terdekat ke pengepul...</span>';
+  }
+  if (inspRouteInfo) {
+    inspRouteInfo.classList.remove('hidden');
+    inspRouteInfo.innerHTML = '<span class="helper-text">Menghitung rute terdekat...</span>';
+  }
+
+  try {
+    const routeResult = await fetchOSRMRoute(
+      { lat: kebun.lat, lng: kebun.lng },
+      { lat: kebun.nearestPengepul.lat, lng: kebun.nearestPengepul.lng }
+    );
+
+    state.activeRoute = { kebunId: kebun.id, routeResult };
+    mapRenderer.renderNearestRoute(routeResult, kebun, kebun.nearestPengepul);
+
+    const html = renderRouteSummaryHtml(kebun, routeResult);
+    if (summaryBox) {
+      summaryBox.classList.remove('hidden');
+      summaryBox.innerHTML = html;
+    }
+    if (inspRouteInfo && String(state.selectedKebunId) === String(kebun.id)) {
+      inspRouteInfo.classList.remove('hidden');
+      inspRouteInfo.innerHTML = html;
+    }
+    document.getElementById('btnResetNearestRoute')?.classList.remove('hidden');
+  } catch (err) {
+    showToast(err?.message || 'Gagal menghitung rute terdekat.', 'error');
+  } finally {
+    if (findBtn) {
+      findBtn.disabled = false;
+      findBtn.textContent = 'Lihat Rute Terdekat';
+    }
+  }
+}
+
+function clearNearestRouteState() {
+  state.activeRoute = null;
+  if (mapRenderer) mapRenderer.clearNearestRoute();
+  document.getElementById('btnResetNearestRoute')?.classList.add('hidden');
+  const summaryBox = document.getElementById('routeSummaryBox');
+  if (summaryBox) {
+    summaryBox.classList.add('hidden');
+    summaryBox.innerHTML = '';
+  }
+  const inspRouteInfo = document.getElementById('kebunRouteInfo');
+  if (inspRouteInfo) {
+    inspRouteInfo.classList.add('hidden');
+    inspRouteInfo.innerHTML = '';
+  }
 }
 
 function handleSelectPengepul(pg) {
@@ -476,6 +660,9 @@ function handleSelectPengepul(pg) {
 }
 
 function setPickCoordMode(active) {
+  if (active && state.isDrawingKebunPolygon) {
+    cancelActiveKebunPolygonDraw();
+  }
   state.isPickingPengepulCoord = active;
   if (mapRenderer) {
     mapRenderer.setPickMode(active);
@@ -492,6 +679,7 @@ function setPickCoordMode(active) {
 
 function startEditPengepul(pg) {
   switchTab('tabDemo');
+  switchManagePanel('pengepul');
   document.getElementById('inpPgId').value = String(pg.id);
   document.getElementById('inpPgNama').value = pg.nama || '';
   document.getElementById('inpPgLat').value = Number(pg.lat).toFixed(5);
@@ -516,6 +704,185 @@ function resetPengepulForm() {
   if (mapRenderer) {
     mapRenderer.clearPickPreview();
   }
+}
+
+function switchManagePanel(key) {
+  state.activeManagePanel = key === 'pengepul' ? 'pengepul' : 'kebun';
+  document.querySelectorAll('#manageModeSelector .seg-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-manage') === state.activeManagePanel);
+  });
+  document.getElementById('panelManageKebun')?.classList.toggle('hidden', state.activeManagePanel !== 'kebun');
+  document.getElementById('panelManagePengepul')?.classList.toggle('hidden', state.activeManagePanel !== 'pengepul');
+}
+
+function computePolygonAreaHa(geometry) {
+  const turf = window.turf;
+  if (!turf || !geometry) return 0;
+  try {
+    const areaSqM = turf.area({ type: 'Feature', properties: {}, geometry });
+    return Number((areaSqM / 10000).toFixed(2));
+  } catch {
+    return 0;
+  }
+}
+
+function getOuterRingCount(geometry) {
+  if (!geometry?.coordinates) return 0;
+  let ring = [];
+  if (geometry.type === 'Polygon') {
+    ring = geometry.coordinates[0] || [];
+  } else if (geometry.type === 'MultiPolygon') {
+    ring = geometry.coordinates[0]?.[0] || [];
+  }
+  if (ring.length > 1) {
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    if (Math.abs(first[0] - last[0]) < 1e-7 && Math.abs(first[1] - last[1]) < 1e-7) {
+      return ring.length - 1;
+    }
+  }
+  return ring.length;
+}
+
+function syncKebunPolygonToolbar() {
+  const isEditing = Boolean(document.getElementById('inpKbId')?.value.trim());
+  const draftCount = mapRenderer ? mapRenderer.getDraftVertexCount() : 0;
+  const activeGeom = state.kebunDraftGeometry || state.kebunOriginalGeometry;
+  const vertexCount = draftCount > 0 ? draftCount : getOuterRingCount(activeGeom);
+  const hasGeom = Boolean(activeGeom);
+
+  const btnDraw = document.getElementById('btnDrawKbPolygon');
+  const btnFinish = document.getElementById('btnFinishKbPolygon');
+  const btnUndo = document.getElementById('btnUndoKbVertex');
+  const btnEditVerts = document.getElementById('btnEditKbVertices');
+  const btnClear = document.getElementById('btnClearKbPolygon');
+  const statusEl = document.getElementById('kbPolygonStatus');
+
+  if (btnDraw) {
+    if (state.isDrawingKebunPolygon) {
+      btnDraw.textContent = 'Batal Menggambar';
+    } else if (isEditing || hasGeom) {
+      btnDraw.textContent = 'Gambar Ulang Poligon';
+    } else {
+      btnDraw.textContent = 'Gambar Poligon di Peta';
+    }
+  }
+
+  btnFinish?.classList.toggle('hidden', !state.isDrawingKebunPolygon || draftCount < 3);
+  btnUndo?.classList.toggle('hidden', !state.isDrawingKebunPolygon || draftCount === 0);
+
+  const canEditVertices =
+    !state.isDrawingKebunPolygon &&
+    hasGeom &&
+    vertexCount >= 3 &&
+    vertexCount <= 60 &&
+    !(mapRenderer?.isEditingPolygonVertices);
+  btnEditVerts?.classList.toggle('hidden', !canEditVertices);
+  btnClear?.classList.toggle('hidden', state.isDrawingKebunPolygon || !hasGeom);
+
+  if (statusEl) {
+    if (state.isDrawingKebunPolygon) {
+      statusEl.innerHTML =
+        draftCount < 3
+          ? `Mode gambar aktif: <strong>${draftCount} titik</strong>. Klik minimal ${3 - draftCount} titik lagi di peta.`
+          : `Mode gambar aktif: <strong>${draftCount} titik</strong>. Klik titik pertama, klik ganda, atau tekan <strong>Selesai</strong>.`;
+    } else if (hasGeom) {
+      const areaHa = computePolygonAreaHa(activeGeom);
+      const vText = vertexCount > 0 ? `${vertexCount} titik` : 'Poligon aktif';
+      statusEl.innerHTML = `Poligon siap (${vText}${areaHa > 0 ? ` · <strong>± ${areaHa} ha</strong>` : ''}).`;
+    } else {
+      statusEl.textContent = 'Belum ada poligon. Klik tombol di bawah untuk menggambar di peta.';
+    }
+  }
+}
+
+function cancelActiveKebunPolygonDraw() {
+  state.isDrawingKebunPolygon = false;
+  if (state.kebunOriginalGeometry && document.getElementById('inpKbId')?.value.trim()) {
+    state.kebunDraftGeometry = state.kebunOriginalGeometry;
+    mapRenderer?.loadPolygonForEdit(state.kebunOriginalGeometry, {
+      enableVertexHandles: false,
+      onChange: handleKebunPolygonChanged,
+    });
+  } else {
+    state.kebunDraftGeometry = null;
+    mapRenderer?.clearPolygonDraw();
+  }
+  syncKebunPolygonToolbar();
+}
+
+function handleKebunPolygonChanged(geojsonPolygon, { autoArea = true } = {}) {
+  if (geojsonPolygon) {
+    state.kebunDraftGeometry = geojsonPolygon;
+    const areaHa = computePolygonAreaHa(geojsonPolygon);
+    if (autoArea && areaHa > 0) {
+      const luasInput = document.getElementById('inpKbLuas');
+      const prodInput = document.getElementById('inpKbProduksi');
+      const isCreate = !document.getElementById('inpKbId')?.value.trim();
+      if (luasInput && (isCreate || !state.kbLuasTouchedManually)) {
+        luasInput.value = areaHa.toFixed(2);
+      }
+      if (prodInput && isCreate && !state.kbProduksiTouchedManually) {
+        prodInput.value = (areaHa * 0.8).toFixed(1);
+      }
+    }
+  }
+  syncKebunPolygonToolbar();
+}
+
+function startEditKebun(kebun) {
+  switchTab('tabDemo');
+  switchManagePanel('kebun');
+  setPickCoordMode(false);
+
+  state.isDrawingKebunPolygon = false;
+  state.kbLuasTouchedManually = true;
+  state.kbProduksiTouchedManually = true;
+  state.kebunOriginalGeometry = kebun.geometry || null;
+  state.kebunDraftGeometry = kebun.geometry || null;
+
+  document.getElementById('inpKbId').value = String(kebun.id);
+  document.getElementById('inpKbNama').value = kebun.nama || '';
+  document.getElementById('inpKbKecamatan').value = kebun.kecamatan || '';
+  document.getElementById('inpKbDesa').value = kebun.desa && kebun.desa !== '-' ? kebun.desa : '';
+  document.getElementById('inpKbPoktan').value = kebun.poktan && kebun.poktan !== '-' ? kebun.poktan : '';
+  document.getElementById('inpKbLuas').value = Number(kebun.luas_ha || 1).toFixed(2);
+  document.getElementById('inpKbProduksi').value = Number(kebun.produksi_ton || 0).toFixed(1);
+
+  document.getElementById('kbFormModeBadge').textContent = 'Mode Ubah';
+  document.getElementById('btnSubmitKebun').textContent = 'Simpan Perubahan';
+  document.getElementById('btnCancelEditKebun').classList.remove('hidden');
+
+  if (mapRenderer && kebun.geometry) {
+    mapRenderer.loadPolygonForEdit(kebun.geometry, {
+      enableVertexHandles: false,
+      onChange: handleKebunPolygonChanged,
+    });
+  }
+  syncKebunPolygonToolbar();
+  document.getElementById('inpKbNama')?.focus();
+}
+
+function resetKebunForm() {
+  const form = document.getElementById('formKebun');
+  if (form) form.reset();
+  document.getElementById('inpKbId').value = '';
+  document.getElementById('inpKbLuas').value = '1.00';
+  document.getElementById('inpKbProduksi').value = '0';
+  document.getElementById('kbFormModeBadge').textContent = 'Tambah Baru';
+  document.getElementById('btnSubmitKebun').textContent = 'Tambah Kebun';
+  document.getElementById('btnCancelEditKebun').classList.add('hidden');
+
+  state.isDrawingKebunPolygon = false;
+  state.kebunDraftGeometry = null;
+  state.kebunOriginalGeometry = null;
+  state.kbLuasTouchedManually = false;
+  state.kbProduksiTouchedManually = false;
+
+  if (mapRenderer) {
+    mapRenderer.clearPolygonDraw();
+  }
+  syncKebunPolygonToolbar();
 }
 
 function setActiveProduct(code) {
@@ -652,6 +1019,22 @@ function bindEvents() {
     recomputeAndRender();
   });
 
+  document.getElementById('btnFindNearestRoute')?.addEventListener('click', () => {
+    const kebunId = document.getElementById('selRouteKebun')?.value;
+    if (!kebunId) {
+      showToast('Pilih sentra kebun terlebih dahulu.', 'error');
+      return;
+    }
+    const kebun = state.kebunAnalysis?.items?.find((k) => String(k.id) === String(kebunId));
+    if (kebun) {
+      handleSelectKebun(kebun);
+    }
+  });
+
+  document.getElementById('btnResetNearestRoute')?.addEventListener('click', () => {
+    clearNearestRouteState();
+  });
+
   document.getElementById('rngTimeSlider').addEventListener('input', (e) => {
     state.activePeriodIdx = Number(e.target.value);
     updatePeriodLabel();
@@ -678,6 +1061,149 @@ function bindEvents() {
     btn.addEventListener('click', () => {
       document.getElementById('inpNewRain').value = btn.getAttribute('data-rain');
     });
+  });
+
+  document.querySelectorAll('#manageModeSelector .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchManagePanel(btn.getAttribute('data-manage'));
+    });
+  });
+
+  document.getElementById('inpKbLuas')?.addEventListener('input', () => {
+    state.kbLuasTouchedManually = true;
+  });
+  document.getElementById('inpKbProduksi')?.addEventListener('input', () => {
+    state.kbProduksiTouchedManually = true;
+  });
+
+  document.getElementById('btnDrawKbPolygon')?.addEventListener('click', () => {
+    if (state.isDrawingKebunPolygon) {
+      cancelActiveKebunPolygonDraw();
+      return;
+    }
+    setPickCoordMode(false);
+    state.isDrawingKebunPolygon = true;
+    state.kebunDraftGeometry = null;
+    state.kbLuasTouchedManually = false;
+    mapRenderer.startPolygonDraw({
+      onChange: (poly, opts) => handleKebunPolygonChanged(poly, opts),
+      onFinish: (poly) => {
+        state.isDrawingKebunPolygon = false;
+        handleKebunPolygonChanged(poly, { autoArea: true });
+        showToast('Poligon kebun selesai digambar. Geser titik untuk merapikan atau klik Simpan.');
+      },
+    });
+    syncKebunPolygonToolbar();
+    showToast('Klik beberapa titik di peta untuk menggambar poligon kebun. Klik titik pertama atau tombol Selesai untuk menutup.');
+  });
+
+  document.getElementById('btnUndoKbVertex')?.addEventListener('click', () => {
+    mapRenderer.undoPolygonVertex();
+    syncKebunPolygonToolbar();
+  });
+
+  document.getElementById('btnFinishKbPolygon')?.addEventListener('click', () => {
+    if (mapRenderer.getDraftVertexCount() < 3) {
+      showToast('Minimal 3 titik sudut diperlukan untuk membentuk poligon.', 'warn');
+      return;
+    }
+    mapRenderer.finishPolygonDraw();
+  });
+
+  document.getElementById('btnEditKbVertices')?.addEventListener('click', () => {
+    const ok = mapRenderer.enableVertexEditing((poly, opts) => handleKebunPolygonChanged(poly, opts));
+    if (!ok) {
+      showToast('Poligon terlalu kompleks (> 60 titik) untuk diedit per-titik. Gunakan "Gambar Ulang Poligon".', 'warn');
+      return;
+    }
+    syncKebunPolygonToolbar();
+    showToast('Geser titik sudut di peta atau klik "+" pada garis sisi untuk menambah titik.');
+  });
+
+  document.getElementById('btnClearKbPolygon')?.addEventListener('click', () => {
+    state.isDrawingKebunPolygon = false;
+    state.kebunDraftGeometry = null;
+    state.kebunOriginalGeometry = null;
+    mapRenderer.clearPolygonDraw();
+    syncKebunPolygonToolbar();
+  });
+
+  document.getElementById('btnCancelEditKebun')?.addEventListener('click', () => {
+    resetKebunForm();
+  });
+
+  document.getElementById('formKebun')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.isDrawingKebunPolygon) {
+      if (mapRenderer.getDraftVertexCount() >= 3) {
+        mapRenderer.finishPolygonDraw();
+        state.isDrawingKebunPolygon = false;
+      } else {
+        showToast('Selesaikan poligon minimal 3 titik di peta terlebih dahulu.', 'warn');
+        return;
+      }
+    }
+
+    const geometry = mapRenderer.getDraftPolygonGeoJSON() || state.kebunDraftGeometry || state.kebunOriginalGeometry;
+    if (!geometry) {
+      showToast('Gambar poligon area kebun di peta terlebih dahulu.', 'warn');
+      return;
+    }
+
+    const id = document.getElementById('inpKbId').value.trim();
+    const payload = {
+      id,
+      nama: document.getElementById('inpKbNama').value.trim(),
+      kecamatan: document.getElementById('inpKbKecamatan').value,
+      desa: document.getElementById('inpKbDesa').value.trim() || '-',
+      poktan: document.getElementById('inpKbPoktan').value.trim() || '-',
+      luas_ha: Number(document.getElementById('inpKbLuas').value),
+      produksi_ton: Number(document.getElementById('inpKbProduksi').value || 0),
+      geometry,
+    };
+
+    try {
+      if (id) {
+        const res = await updateKebun(payload);
+        if (!state.kebunGeoJSON) {
+          state.kebunGeoJSON = { type: 'FeatureCollection', features: [] };
+        }
+        const idx = state.kebunGeoJSON.features.findIndex((f) => String(f.properties?.id) === String(id));
+        if (idx >= 0) {
+          state.kebunGeoJSON.features[idx] = res.feature;
+        } else {
+          state.kebunGeoJSON.features.push(res.feature);
+        }
+        recomputeAndRender();
+        const updatedItem = state.kebunAnalysis?.items?.find((k) => String(k.id) === String(res.feature.properties?.id));
+        resetKebunForm();
+        if (updatedItem) {
+          handleSelectKebun(updatedItem);
+        }
+        showToast(
+          `Kebun "${res.feature.properties?.nama}" diperbarui (${res.persistedTo === 'supabase' ? 'Supabase' : 'PHP Lokal'}).`
+        );
+        if (res.warning) showToast(res.warning, 'warn');
+      } else {
+        const res = await createKebun(payload);
+        if (!state.kebunGeoJSON) {
+          state.kebunGeoJSON = { type: 'FeatureCollection', features: [] };
+        }
+        state.kebunGeoJSON.features.push(res.feature);
+        recomputeAndRender();
+        const createdItem = state.kebunAnalysis?.items?.find((k) => String(k.id) === String(res.feature.properties?.id));
+        resetKebunForm();
+        if (createdItem) {
+          handleSelectKebun(createdItem);
+        }
+        showToast(
+          `Kebun "${res.feature.properties?.nama}" ditambahkan (${res.persistedTo === 'supabase' ? 'Supabase' : 'PHP Lokal'}).`
+        );
+        if (res.warning) showToast(res.warning, 'warn');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Gagal menyimpan data kebun.', 'error');
+    }
   });
 
   // CRUD Titik Pengepul: Tambah & Ubah -> dikirim ke PHP ApiController -> Supabase / Storage Lokal

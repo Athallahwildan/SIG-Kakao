@@ -11,6 +11,16 @@ export class MapRenderer {
     this.isPickingCoord = false;
     this.pickPreviewMarker = null;
 
+    this.isDrawingPolygon = false;
+    this.isEditingPolygonVertices = false;
+    this.drawVertices = [];
+    this.drawPreviewPolygon = null;
+    this.drawTempLine = null;
+    this.drawVertexMarkers = [];
+    this.drawMidpointMarkers = [];
+    this.onPolygonChangeCallback = null;
+    this.onPolygonFinishCallback = null;
+
     this.layers = {
       kecamatan: null,
       kecamatanLabels: null,
@@ -19,6 +29,8 @@ export class MapRenderer {
       bufferInner: null,
       kebun: null,
       pengepul: null,
+      route: null,
+      draw: null,
     };
 
     this.visibility = {
@@ -50,7 +62,9 @@ export class MapRenderer {
     this.map.createPane('paneKecamatan').style.zIndex = 410;
     this.map.createPane('paneBuffer').style.zIndex = 420;
     this.map.createPane('paneJalan').style.zIndex = 430;
+    this.map.createPane('paneRoute').style.zIndex = 445;
     this.map.createPane('panePoints').style.zIndex = 460;
+    this.map.createPane('paneDraw').style.zIndex = 470;
 
     this.basemaps = {
       osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -80,16 +94,32 @@ export class MapRenderer {
     this.layers.jalan = L.layerGroup().addTo(this.map);
     this.layers.kebun = L.layerGroup().addTo(this.map);
     this.layers.pengepul = L.layerGroup().addTo(this.map);
+    this.layers.route = L.layerGroup().addTo(this.map);
+    this.layers.draw = L.layerGroup().addTo(this.map);
 
     this.map.on('mousemove', (e) => {
+      if (this.isDrawingPolygon && this.drawVertices.length > 0) {
+        this._updateRubberBand(e.latlng.lat, e.latlng.lng);
+      }
       if (this.callbacks.onMouseMove) {
         this.callbacks.onMouseMove(e.latlng.lat, e.latlng.lng);
       }
     });
 
     this.map.on('click', (e) => {
+      if (this.isDrawingPolygon) {
+        this._addDrawVertex(e.latlng.lat, e.latlng.lng);
+        return;
+      }
       if (this.callbacks.onMapClick) {
         this.callbacks.onMapClick(e.latlng.lat, e.latlng.lng);
+      }
+    });
+
+    this.map.on('dblclick', (e) => {
+      if (this.isDrawingPolygon && this.drawVertices.length >= 3) {
+        L.DomEvent.stop(e);
+        this.finishPolygonDraw();
       }
     });
   }
@@ -229,6 +259,10 @@ export class MapRenderer {
 
         layer.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
+          if (this.isDrawingPolygon) {
+            this._addDrawVertex(e.latlng.lat, e.latlng.lng);
+            return;
+          }
           if (this.isPickingCoord) {
             if (this.callbacks.onMapClick) this.callbacks.onMapClick(e.latlng.lat, e.latlng.lng);
             return;
@@ -432,6 +466,10 @@ export class MapRenderer {
 
       layer.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
+        if (this.isDrawingPolygon) {
+          this._addDrawVertex(e.latlng.lat, e.latlng.lng);
+          return;
+        }
         if (this.isPickingCoord) {
           if (this.callbacks.onMapClick) this.callbacks.onMapClick(e.latlng.lat, e.latlng.lng);
           return;
@@ -465,6 +503,10 @@ export class MapRenderer {
 
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
+        if (this.isDrawingPolygon) {
+          this._addDrawVertex(e.latlng.lat, e.latlng.lng);
+          return;
+        }
         if (this.isPickingCoord) {
           if (this.callbacks.onMapClick) this.callbacks.onMapClick(e.latlng.lat, e.latlng.lng);
           return;
@@ -590,6 +632,386 @@ export class MapRenderer {
         const caret = toggleBtn.querySelector('.legend-caret');
         if (caret) caret.textContent = this.legendCollapsed ? 'Buka' : 'Tutup';
       });
+    }
+  }
+
+  /**
+   * Menampilkan garis rute terdekat dari kebun ke pengepul di atas peta.
+   */
+  renderNearestRoute(routeResult, kebun, pengepul) {
+    const L = window.L;
+    if (!this.layers.route) return;
+    this.layers.route.clearLayers();
+
+    if (!routeResult?.geometry) return;
+
+    const feature = {
+      type: 'Feature',
+      properties: {},
+      geometry: routeResult.geometry,
+    };
+
+    const casingLayer = L.geoJSON(feature, {
+      pane: 'paneRoute',
+      interactive: false,
+      style: {
+        color: '#ffffff',
+        weight: 7,
+        opacity: 0.92,
+        lineCap: 'round',
+        lineJoin: 'round',
+      },
+    });
+
+    const routeColor = routeResult.isFallback ? '#d97706' : '#0284c7';
+    const routeLayer = L.geoJSON(feature, {
+      pane: 'paneRoute',
+      style: {
+        color: routeColor,
+        weight: 4,
+        opacity: 0.95,
+        dashArray: routeResult.isFallback ? '7 6' : null,
+        lineCap: 'round',
+        lineJoin: 'round',
+      },
+    });
+
+    const sourceText = routeResult.isFallback
+      ? `Estimasi Garis Lurus (${routeResult.fallbackReason || 'Fallback'})`
+      : 'Rute Jalan Nyata (OSRM)';
+
+    routeLayer.bindTooltip(
+      `<div class="tt-title">Rute Terdekat</div>
+       <div class="tt-row"><span>Dari:</span> <strong>${kebun?.nama || '-'}</strong></div>
+       <div class="tt-row"><span>Ke:</span> <strong>${pengepul?.nama || '-'}</strong></div>
+       <div class="tt-row"><span>Jarak:</span> <strong>${routeResult.distanceKm} km</strong> · ${routeResult.durationMin} mnt</div>
+       <div class="tt-row"><span>Mode:</span> ${sourceText}</div>`,
+      { sticky: true, className: 'custom-map-tooltip' }
+    );
+
+    this.layers.route.addLayer(casingLayer);
+    this.layers.route.addLayer(routeLayer);
+
+    const bounds = routeLayer.getBounds();
+    if (bounds && bounds.isValid()) {
+      this.map.fitBounds(bounds, { padding: [55, 55], maxZoom: 14 });
+    }
+  }
+
+  clearNearestRoute() {
+    if (this.layers.route) {
+      this.layers.route.clearLayers();
+    }
+  }
+
+  /**
+   * ============================================================================
+   * MENGGAMBAR & MENGEDIT POLIGON KEBUN DI PETA LEAFLET (NATIVE)
+   * ============================================================================
+   */
+
+  startPolygonDraw({ onChange = null, onFinish = null } = {}) {
+    this.clearPolygonDraw();
+    this.isDrawingPolygon = true;
+    this.isEditingPolygonVertices = false;
+    this.onPolygonChangeCallback = onChange;
+    this.onPolygonFinishCallback = onFinish;
+    if (this.map) {
+      this.map.doubleClickZoom.disable();
+      this.map.getContainer().style.cursor = 'crosshair';
+    }
+  }
+
+  undoPolygonVertex() {
+    if (this.drawVertices.length === 0) return;
+    this.drawVertices.pop();
+    this._renderDrawPreview();
+    this._emitPolygonChange(true);
+  }
+
+  finishPolygonDraw() {
+    if (this.drawVertices.length < 3) return false;
+    this.isDrawingPolygon = false;
+    this.isEditingPolygonVertices = true;
+    if (this.map) {
+      this.map.doubleClickZoom.enable();
+      this.map.getContainer().style.cursor = '';
+    }
+    this._clearTempLine();
+    this._renderDrawPreview();
+
+    const geojson = this.getDraftPolygonGeoJSON();
+    this._emitPolygonChange(true);
+    if (this.onPolygonFinishCallback) {
+      this.onPolygonFinishCallback(geojson);
+    }
+    return true;
+  }
+
+  loadPolygonForEdit(geometry, { enableVertexHandles = false, onChange = null } = {}) {
+    const L = window.L;
+    this.clearPolygonDraw();
+    if (!geometry || !this.layers.draw) return;
+
+    this.onPolygonChangeCallback = onChange;
+    this.drawVertices = this._extractOuterRingLatLngs(geometry);
+
+    if (enableVertexHandles && this.drawVertices.length >= 3 && this.drawVertices.length <= 60) {
+      this.isEditingPolygonVertices = true;
+      this._renderDrawPreview();
+    } else {
+      const preview = L.geoJSON(
+        { type: 'Feature', properties: {}, geometry },
+        {
+          pane: 'paneDraw',
+          interactive: false,
+          style: {
+            color: '#047857',
+            weight: 2.5,
+            dashArray: '6 4',
+            fillColor: '#10b981',
+            fillOpacity: 0.28,
+          },
+        }
+      );
+      this.layers.draw.addLayer(preview);
+      this.drawPreviewPolygon = preview;
+    }
+
+    if (this.drawPreviewPolygon && this.map) {
+      const bounds = this.drawPreviewPolygon.getBounds();
+      if (bounds && bounds.isValid()) {
+        this.map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+      }
+    }
+  }
+
+  enableVertexEditing(onChange = null) {
+    if (onChange) {
+      this.onPolygonChangeCallback = onChange;
+    }
+    if (this.drawVertices.length < 3 || this.drawVertices.length > 60) {
+      return false;
+    }
+    this.isDrawingPolygon = false;
+    this.isEditingPolygonVertices = true;
+    if (this.map) {
+      this.map.doubleClickZoom.enable();
+      this.map.getContainer().style.cursor = '';
+    }
+    this._renderDrawPreview();
+    return true;
+  }
+
+  getDraftPolygonGeoJSON() {
+    if (this.drawVertices.length < 3) return null;
+    const ring = this.drawVertices.map(([lat, lng]) => [Number(lng.toFixed(6)), Number(lat.toFixed(6))]);
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    if (first[0] !== last[0] || first[1] !== last[1]) {
+      ring.push([...first]);
+    }
+    return {
+      type: 'Polygon',
+      coordinates: [ring],
+    };
+  }
+
+  getDraftVertexCount() {
+    return this.drawVertices.length;
+  }
+
+  clearPolygonDraw() {
+    this.isDrawingPolygon = false;
+    this.isEditingPolygonVertices = false;
+    this.drawVertices = [];
+    this.drawPreviewPolygon = null;
+    this.drawTempLine = null;
+    this.drawVertexMarkers = [];
+    this.drawMidpointMarkers = [];
+    this.onPolygonChangeCallback = null;
+    this.onPolygonFinishCallback = null;
+
+    if (this.layers.draw) {
+      this.layers.draw.clearLayers();
+    }
+    if (this.map) {
+      this.map.doubleClickZoom.enable();
+      this.map.getContainer().style.cursor = '';
+    }
+  }
+
+  _addDrawVertex(lat, lng) {
+    this.drawVertices.push([lat, lng]);
+    this._renderDrawPreview();
+    this._emitPolygonChange(true);
+  }
+
+  _clearTempLine() {
+    if (this.drawTempLine && this.layers.draw) {
+      this.layers.draw.removeLayer(this.drawTempLine);
+      this.drawTempLine = null;
+    }
+  }
+
+  _updateRubberBand(cursorLat, cursorLng) {
+    const L = window.L;
+    if (!this.layers.draw || this.drawVertices.length === 0) return;
+    const last = this.drawVertices[this.drawVertices.length - 1];
+    const pts = [last, [cursorLat, cursorLng]];
+    if (this.drawVertices.length >= 2) {
+      pts.push(this.drawVertices[0]);
+    }
+    if (!this.drawTempLine) {
+      this.drawTempLine = L.polyline(pts, {
+        pane: 'paneDraw',
+        interactive: false,
+        color: '#047857',
+        weight: 2,
+        dashArray: '5 5',
+        opacity: 0.8,
+      }).addTo(this.layers.draw);
+    } else {
+      this.drawTempLine.setLatLngs(pts);
+    }
+  }
+
+  _renderDrawPreview() {
+    const L = window.L;
+    if (!this.layers.draw) return;
+
+    this.layers.draw.clearLayers();
+    this.drawPreviewPolygon = null;
+    this.drawTempLine = null;
+    this.drawVertexMarkers = [];
+    this.drawMidpointMarkers = [];
+
+    const n = this.drawVertices.length;
+    if (n === 0) return;
+
+    if (n === 2) {
+      this.drawPreviewPolygon = L.polyline(this.drawVertices, {
+        pane: 'paneDraw',
+        interactive: false,
+        color: '#047857',
+        weight: 2.5,
+      }).addTo(this.layers.draw);
+    } else if (n >= 3) {
+      this.drawPreviewPolygon = L.polygon(this.drawVertices, {
+        pane: 'paneDraw',
+        interactive: false,
+        color: '#047857',
+        weight: 2.5,
+        fillColor: '#10b981',
+        fillOpacity: 0.28,
+      }).addTo(this.layers.draw);
+    }
+
+    // Render titik sudut
+    this.drawVertices.forEach(([lat, lng], idx) => {
+      const isFirst = idx === 0;
+      const canClose = this.isDrawingPolygon && isFirst && n >= 3;
+      const marker = L.marker([lat, lng], {
+        pane: 'paneDraw',
+        draggable: this.isEditingPolygonVertices,
+        icon: L.divIcon({
+          className: canClose ? 'draw-vertex-icon draw-vertex-first' : 'draw-vertex-icon',
+          iconSize: [12, 12],
+          iconAnchor: [6, 6],
+        }),
+      });
+
+      if (canClose) {
+        marker.bindTooltip('Klik untuk menutup poligon', { direction: 'top', className: 'custom-map-tooltip' });
+        marker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          this.finishPolygonDraw();
+        });
+      }
+
+      if (this.isEditingPolygonVertices) {
+        marker.bindTooltip(
+          n > 3 ? 'Geser untuk ubah bentuk · Klik kanan untuk hapus titik' : 'Geser untuk ubah bentuk poligon',
+          { direction: 'top', className: 'custom-map-tooltip' }
+        );
+        marker.on('drag', (e) => {
+          const pos = e.target.getLatLng();
+          this.drawVertices[idx] = [pos.lat, pos.lng];
+          if (this.drawPreviewPolygon) {
+            this.drawPreviewPolygon.setLatLngs(this.drawVertices);
+          }
+        });
+        marker.on('dragend', () => {
+          this._renderDrawPreview();
+          this._emitPolygonChange(true);
+        });
+        marker.on('contextmenu', (e) => {
+          L.DomEvent.stop(e);
+          if (this.drawVertices.length > 3) {
+            this.drawVertices.splice(idx, 1);
+            this._renderDrawPreview();
+            this._emitPolygonChange(true);
+          }
+        });
+      }
+
+      this.layers.draw.addLayer(marker);
+      this.drawVertexMarkers.push(marker);
+    });
+
+    // Render handle midpoint (+) untuk menambah titik baru pada sisi poligon saat mode edit
+    if (this.isEditingPolygonVertices && n >= 3) {
+      for (let i = 0; i < n; i += 1) {
+        const a = this.drawVertices[i];
+        const b = this.drawVertices[(i + 1) % n];
+        const midLat = (a[0] + b[0]) / 2;
+        const midLng = (a[1] + b[1]) / 2;
+        const midMarker = L.marker([midLat, midLng], {
+          pane: 'paneDraw',
+          icon: L.divIcon({
+            className: 'draw-midpoint-icon',
+            html: '+',
+            iconSize: [14, 14],
+            iconAnchor: [7, 7],
+          }),
+        });
+        midMarker.bindTooltip('Klik untuk tambah titik sudut', { direction: 'top', className: 'custom-map-tooltip' });
+        midMarker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          this.drawVertices.splice(i + 1, 0, [midLat, midLng]);
+          this._renderDrawPreview();
+          this._emitPolygonChange(true);
+        });
+        this.layers.draw.addLayer(midMarker);
+        this.drawMidpointMarkers.push(midMarker);
+      }
+    }
+  }
+
+  _extractOuterRingLatLngs(geometry) {
+    if (!geometry || !geometry.coordinates) return [];
+    let ring = [];
+    if (geometry.type === 'Polygon') {
+      ring = geometry.coordinates[0] || [];
+    } else if (geometry.type === 'MultiPolygon') {
+      ring = geometry.coordinates[0]?.[0] || [];
+    }
+    if (ring.length === 0) return [];
+
+    const pts = ring.map((pt) => [Number(pt[1]), Number(pt[0])]);
+    if (pts.length > 1) {
+      const first = pts[0];
+      const last = pts[pts.length - 1];
+      if (Math.abs(first[0] - last[0]) < 1e-7 && Math.abs(first[1] - last[1]) < 1e-7) {
+        pts.pop();
+      }
+    }
+    return pts;
+  }
+
+  _emitPolygonChange(autoArea = true) {
+    if (this.onPolygonChangeCallback) {
+      this.onPolygonChangeCallback(this.getDraftPolygonGeoJSON(), { autoArea });
     }
   }
 }

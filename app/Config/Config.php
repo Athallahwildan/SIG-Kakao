@@ -24,6 +24,7 @@ class Config
 
     public const TABLE_PENGEPUL = 'pengepul';
     public const TABLE_CURAH_HUJAN = 'curah_hujan';
+    public const TABLE_KEBUN = 'kebun_kakao';
 
     public const DEFAULT_WEIGHTS = [
         'lereng' => 35,

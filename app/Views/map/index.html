@@ -67,7 +67,7 @@
       <div class="sidebar-tabs" role="tablist" aria-label="Navigasi panel">
         <button type="button" class="tab-btn active" data-tab="tabMaps" role="tab" aria-selected="true" aria-controls="tabMaps">Peta (P1-P5)</button>
         <button type="button" class="tab-btn" data-tab="tabDss" role="tab" aria-selected="false" aria-controls="tabDss">Analisis &amp; DSS</button>
-        <button type="button" class="tab-btn" data-tab="tabDemo" role="tab" aria-selected="false" aria-controls="tabDemo">Kelola Pengepul</button>
+        <button type="button" class="tab-btn" data-tab="tabDemo" role="tab" aria-selected="false" aria-controls="tabDemo">Kelola Data</button>
       </div>
 
       <div class="sidebar-scroll">
@@ -172,6 +172,23 @@
 
           <div class="panel-section">
             <div class="section-head-row">
+              <h2 class="section-heading">Rute Kebun ke Pengepul</h2>
+              <span class="mini-badge">OSRM</span>
+            </div>
+            <div class="route-finder-box">
+              <select id="selRouteKebun" class="route-select" aria-label="Pilih sentra kebun untuk melihat rute ke pengepul terdekat">
+                <option value="">-- Pilih Sentra Kebun --</option>
+              </select>
+              <div class="form-actions-row">
+                <button type="button" id="btnFindNearestRoute" class="btn-primary">Lihat Rute Terdekat</button>
+                <button type="button" id="btnResetNearestRoute" class="btn-secondary hidden">Hapus Rute</button>
+              </div>
+              <div id="routeSummaryBox" class="route-summary-box hidden"></div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head-row">
               <h2 class="section-heading">Tren Curah Hujan</h2>
               <select id="selChartKecamatan" class="chart-select" aria-label="Pilih kecamatan pada grafik tren">
                 <option value="">Rata-Rata Kabupaten</option>
@@ -199,9 +216,88 @@
           </div>
         </section>
 
-        <!-- TAB 3: DEMO LIVE INPUT 1 PERIODE DATA BARU & CRUD PENGEPUL -->
+        <!-- TAB 3: KELOLA DATA SPASIAL (CRUD KEBUN POLIGON & PENGEPUL) -->
         <section id="tabDemo" class="tab-panel" role="tabpanel">
           <div class="panel-section">
+            <h2 class="section-heading">Pilih Data yang Dikelola</h2>
+            <div class="segmented-2" id="manageModeSelector" role="group" aria-label="Pilih mode kelola data">
+              <button type="button" class="seg-btn active" data-manage="kebun">Kelola Kebun</button>
+              <button type="button" class="seg-btn" data-manage="pengepul">Kelola Pengepul</button>
+            </div>
+          </div>
+
+          <div id="panelManageKebun" class="panel-section">
+            <div class="section-head-row">
+              <h2 class="section-heading">Kelola Poligon Kebun</h2>
+              <span id="kbFormModeBadge" class="mini-badge">Tambah Baru</span>
+            </div>
+            <p class="helper-text">
+              Gambar poligon area kebun langsung di peta, lalu isi atributnya. Klik kebun di peta untuk Ubah atau Hapus.
+            </p>
+            <form id="formKebun" class="compact-form">
+              <input type="hidden" id="inpKbId" value="" />
+
+              <div class="field-group">
+                <label for="inpKbNama">Nama Sentra Kebun</label>
+                <input type="text" id="inpKbNama" class="form-control" placeholder="Mis. Sentra Kebun Kakao Sukaraja" required />
+              </div>
+
+              <div class="field-group">
+                <label for="inpKbKecamatan">Kecamatan</label>
+                <select id="inpKbKecamatan" class="form-control">
+                  <option value="">Otomatis dari Poligon</option>
+                </select>
+              </div>
+
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="inpKbDesa">Desa / Dusun</label>
+                  <input type="text" id="inpKbDesa" class="form-control" placeholder="Desa / Dusun" />
+                </div>
+                <div class="field-group">
+                  <label for="inpKbPoktan">Kelompok Tani</label>
+                  <input type="text" id="inpKbPoktan" class="form-control" placeholder="Kelompok Tani" />
+                </div>
+              </div>
+
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="inpKbLuas">Luas (ha)</label>
+                  <input type="number" id="inpKbLuas" class="form-control mono" value="1.00" min="0.01" step="0.01" required />
+                </div>
+                <div class="field-group">
+                  <label for="inpKbProduksi">Produksi (ton/thn)</label>
+                  <input type="number" id="inpKbProduksi" class="form-control mono" value="0" min="0" step="0.1" />
+                </div>
+              </div>
+
+              <div class="polygon-draw-box">
+                <div id="kbPolygonStatus" class="polygon-status-text">
+                  Belum ada poligon. Klik tombol di bawah untuk menggambar di peta.
+                </div>
+                <div class="polygon-btn-row">
+                  <button type="button" id="btnDrawKbPolygon" class="btn-secondary">Gambar Poligon di Peta</button>
+                  <button type="button" id="btnFinishKbPolygon" class="btn-primary hidden">Selesai</button>
+                </div>
+                <div class="polygon-btn-row">
+                  <button type="button" id="btnUndoKbVertex" class="btn-secondary hidden">Undo Titik</button>
+                  <button type="button" id="btnEditKbVertices" class="btn-secondary hidden">Edit Titik</button>
+                  <button type="button" id="btnClearKbPolygon" class="btn-danger-ghost hidden">Hapus Poligon</button>
+                </div>
+              </div>
+
+              <div class="form-actions-row">
+                <button type="submit" id="btnSubmitKebun" class="btn-primary full-width">
+                  Tambah Kebun
+                </button>
+                <button type="button" id="btnCancelEditKebun" class="btn-secondary hidden">
+                  Batal
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div id="panelManagePengepul" class="panel-section hidden">
             <div class="section-head-row">
               <h2 class="section-heading">Kelola Titik Pengepul</h2>
               <span id="pgFormModeBadge" class="mini-badge">Tambah Baru</span>

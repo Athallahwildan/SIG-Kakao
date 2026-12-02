@@ -78,6 +78,33 @@ export async function deletePengepul(id) {
   return parseJsonResponse(resp);
 }
 
+export async function createKebun(payload) {
+  const resp = await fetch(apiUrl('/api/kebun'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse(resp);
+}
+
+export async function updateKebun(payload) {
+  const resp = await fetch(apiUrl('/api/kebun/update'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse(resp);
+}
+
+export async function deleteKebun(id) {
+  const resp = await fetch(apiUrl('/api/kebun/delete'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id }),
+  });
+  return parseJsonResponse(resp);
+}
+
 export async function upsertCurahHujanRows(rows) {
   const resp = await fetch(apiUrl('/api/curah-hujan'), {
     method: 'POST',

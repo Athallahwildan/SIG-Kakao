@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\SupabaseClient;
 use App\Models\CurahHujanModel;
+use App\Models\KebunModel;
 use App\Models\PengepulModel;
 use App\Models\WilayahModel;
 
@@ -131,6 +132,77 @@ class ApiController extends Controller
     }
 
     /**
+     * Menambahkan sentra kebun kakao baru (poligon) ke Supabase PostGIS atau storage lokal PHP
+     */
+    public function storeKebun(): void
+    {
+        try {
+            $payload = $this->inputJson();
+            $model = new KebunModel();
+            $result = $model->create($payload);
+
+            $this->json([
+                'ok' => true,
+                'feature' => $result['feature'],
+                'persistedTo' => $result['persistedTo'],
+                'warning' => $result['warning'],
+            ], 201);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'Gagal menyimpan data kebun: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Memperbarui data & poligon sentra kebun di Supabase PostGIS atau storage lokal PHP
+     */
+    public function updateKebun(): void
+    {
+        try {
+            $payload = $this->inputJson();
+            $id = (string) ($payload['id'] ?? $_GET['id'] ?? '');
+            $model = new KebunModel();
+            $result = $model->update($id, $payload);
+
+            $this->json([
+                'ok' => true,
+                'feature' => $result['feature'],
+                'persistedTo' => $result['persistedTo'],
+                'warning' => $result['warning'],
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'Gagal memperbarui data kebun: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Menghapus sentra kebun dari Supabase PostGIS atau storage lokal PHP
+     */
+    public function deleteKebun(): void
+    {
+        try {
+            $payload = $this->inputJson();
+            $id = (string) ($payload['id'] ?? $_GET['id'] ?? '');
+            $model = new KebunModel();
+            $result = $model->delete($id);
+
+            $this->json([
+                'ok' => true,
+                'id' => $result['id'],
+                'persistedTo' => $result['persistedTo'],
+                'warning' => $result['warning'],
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'Gagal menghapus data kebun: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * POST /api/curah-hujan & POST /api/curah-hujan/csv
      * Menerima JSON `rows` atau unggahan file CSV CHIRPS,
      */
@@ -206,6 +278,7 @@ class ApiController extends Controller
     public function resetDemoData(): void
     {
         (new PengepulModel())->resetLocal();
+        (new KebunModel())->resetLocal();
         (new CurahHujanModel())->resetLocal();
         $this->json(['ok' => true, 'message' => 'Data demo lokal di server telah direset.']);
     }

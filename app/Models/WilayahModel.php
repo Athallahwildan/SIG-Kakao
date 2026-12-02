@@ -35,19 +35,11 @@ class WilayahModel
             $kec['data'] = $this->enrichKecamatanGeoJson($kec['data']);
         }
 
-        $keb = $this->loadKebunFromSupabase();
-        if ($keb === null) {
-            $keb = $this->loadFirstAvailableGeoJson(
-                ['kebun_kakao.geojson'],
-                fn() => FallbackDataModel::getKebunGeoJSON()
-            );
-            if ($keb['source'] === 'geojson') {
-                $kecFeatures = $allowStaticRef
-                    ? self::loadKecamatanFeatures()
-                    : ($kec['data']['features'] ?? []);
-                $keb['data'] = $this->normalizeKebunGeoJson($keb['data'], $kecFeatures);
-            }
-        }
+        $kecFeatures = $allowStaticRef
+            ? self::loadKecamatanFeatures()
+            : ($kec['data']['features'] ?? []);
+
+        $keb = (new KebunModel($this->supabase, $this))->getAll($kecFeatures);
 
         $jln = $allowStaticRef
             ? $this->resolveStaticOrFallback(['jalan_pesawaran.geojson'], fn() => FallbackDataModel::getJalanGeoJSON())
@@ -69,6 +61,33 @@ class WilayahModel
                 'layerTambahan' => $ext['source'] === 'geojson' ? 'geojson' : 'kosong',
             ],
         ];
+    }
+
+    /**
+     * Memuat layer dasar kebun_kakao dari Supabase PostGIS, GeoJSON lokal, atau fallback simulasi.
+     *
+     * @param array<int, array<string, mixed>> $kecFeatures
+     * @return array{data: array<string, mixed>, source: string}
+     */
+    public function loadBaseKebun(array $kecFeatures = []): array
+    {
+        $keb = $this->loadKebunFromSupabase();
+        if ($keb !== null) {
+            return $keb;
+        }
+
+        $keb = $this->loadFirstAvailableGeoJson(
+            ['kebun_kakao.geojson'],
+            fn() => FallbackDataModel::getKebunGeoJSON()
+        );
+        if ($keb['source'] === 'geojson') {
+            if (empty($kecFeatures)) {
+                $kecFeatures = self::loadKecamatanFeatures();
+            }
+            $keb['data'] = $this->normalizeKebunGeoJson($keb['data'], $kecFeatures);
+        }
+
+        return $keb;
     }
 
     /**
@@ -224,7 +243,7 @@ class WilayahModel
      * @param array<int, array<string, mixed>> $kecFeatures
      * @return array<string, mixed>
      */
-    private function normalizeKebunGeoJson(array $fc, array $kecFeatures): array
+    public function normalizeKebunGeoJson(array $fc, array $kecFeatures): array
     {
         $crsName = (string) ($fc['crs']['properties']['name'] ?? '');
         $isUtm48S = str_contains($crsName, '32748');
