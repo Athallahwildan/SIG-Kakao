@@ -66,9 +66,17 @@ class Config
     {
         $dir = self::rootDir() . DIRECTORY_SEPARATOR . 'storage';
         if (!is_dir($dir)) {
-            mkdir($dir, 0775, true);
+            @mkdir($dir, 0775, true);
         }
-        return $dir;
+        if (is_dir($dir) && is_writable($dir)) {
+            return $dir;
+        }
+        // Fallback ke direktori sementara sistem (mis. /tmp pada Vercel serverless)
+        $tmpDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'sig_kakao_storage';
+        if (!is_dir($tmpDir)) {
+            @mkdir($tmpDir, 0775, true);
+        }
+        return $tmpDir;
     }
 
     public static function viewsDir(): string
