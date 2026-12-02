@@ -1,0 +1,168 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Controller;
+use App\Core\SupabaseClient;
+use App\Models\CurahHujanModel;
+use App\Models\PengepulModel;
+use App\Models\WilayahModel;
+
+/**
+ * ApiController.php
+ * REST JSON Controller untuk komunikasi Frontend Leaflet/Chart.js <-> Model PHP <-> Supabase PostGIS
+ */
+class ApiController extends Controller
+{
+    /**
+     * GET /api/bootstrap
+     * Memuat seluruh data awal (spasial, pengepul, curah hujan CHIRPS, & status sumber data)
+     */
+    public function bootstrap(): void
+    {
+        $supabase = new SupabaseClient();
+        $wilayahModel = new WilayahModel();
+        $pengepulModel = new PengepulModel($supabase);
+        $curahHujanModel = new CurahHujanModel($supabase);
+
+        $spatial = $wilayahModel->getSpatialLayers();
+        $pengepul = $pengepulModel->getAll();
+        $rainfall = $curahHujanModel->getAll();
+
+        $isDbLive = ($pengepul['source'] === 'supabase' || $rainfall['source'] === 'supabase');
+        $creds = SupabaseClient::getCredentials();
+
+        $this->json([
+            'ok' => true,
+            'data' => [
+                'kecamatan' => $spatial['kecamatan'],
+                'kebun' => $spatial['kebun'],
+                'jalan' => $spatial['jalan'],
+                'layerTambahan' => $spatial['layerTambahan'],
+                'pengepul' => $pengepul['records'],
+                'rainfall' => $rainfall['records'],
+            ],
+            'sources' => [
+                'db' => $isDbLive ? 'supabase' : 'simulasi',
+                'kecamatan' => $spatial['sources']['kecamatan'],
+                'kebun' => $spatial['sources']['kebun'],
+                'jalan' => $spatial['sources']['jalan'],
+                'layerTambahan' => $spatial['sources']['layerTambahan'],
+                'pengepul' => $pengepul['source'],
+                'curahHujan' => $rainfall['source'],
+            ],
+            'supabase' => [
+                'configured' => $supabase->isConfigured(),
+                'url' => $creds['url'],
+            ],
+        ]);
+    }
+
+    /**
+     * POST /api/pengepul
+     * Menambahkan titik pengepul baru ke Supabase PostGIS atau storage fallback lokal PHP
+     */
+    public function storePengepul(): void
+    {
+        try {
+            $payload = $this->inputJson();
+            $model = new PengepulModel();
+            $result = $model->create($payload);
+
+            $this->json([
+                'ok' => true,
+                'record' => $result['record'],
+                'persistedTo' => $result['persistedTo'],
+            ], 201);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'Gagal menyimpan titik pengepul: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * POST /api/curah-hujan & POST /api/curah-hujan/csv
+     * Menerima JSON `rows` (dari Demo Input 1 Periode) atau unggahan file CSV CHIRPS,
+     * lalu melakukan upsert ke Supabase (`curah_hujan`) / storage fallback lokal PHP.
+     */
+    public function upsertRainfall(): void
+    {
+        try {
+            $model = new CurahHujanModel();
+            $rows = [];
+
+            if (!empty($_FILES['csv_file']['tmp_name']) && is_uploaded_file($_FILES['csv_file']['tmp_name'])) {
+                $csvContent = (string) file_get_contents($_FILES['csv_file']['tmp_name']);
+                $rows = $model->parseCsvContent($csvContent);
+            } else {
+                $body = $this->inputJson();
+                if (!empty($body['csv_text']) && is_string($body['csv_text'])) {
+                    $rows = $model->parseCsvContent($body['csv_text']);
+                } elseif (!empty($body['rows']) && is_array($body['rows'])) {
+                    $rows = $body['rows'];
+                } else {
+                    throw new \InvalidArgumentException('Data curah hujan tidak ditemukan pada permintaan.');
+                }
+            }
+
+            $upsertRes = $model->upsertBatch($rows);
+            $latest = $model->getAll();
+
+            $this->json([
+                'ok' => true,
+                'count' => $upsertRes['count'],
+                'persistedTo' => $upsertRes['persistedTo'],
+                'rainfall' => $latest['records'],
+                'source' => $latest['source'],
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'Gagal menyimpan curah hujan: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * GET /api/curah-hujan/template
+     * Mengunduh berkas template CSV curah hujan CHIRPS siap isi
+     */
+    public function downloadCsvTemplate(): void
+    {
+        $model = new CurahHujanModel();
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="template_chirps_pesawaran.csv"');
+        echo $model->buildCsvTemplate();
+    }
+
+    /**
+     * POST /api/settings/supabase
+     * Menyimpan kredensial Supabase di sisi server (storage/supabase_runtime.json)
+     */
+    public function saveSupabaseSettings(): void
+    {
+        $body = $this->inputJson();
+        $url = trim((string) ($body['url'] ?? ''));
+        $anonKey = trim((string) ($body['anonKey'] ?? ''));
+
+        $res = SupabaseClient::saveRuntimeCredentials($url, $anonKey);
+        $this->json([
+            'ok' => true,
+            'connected' => $res['configured'],
+            'mode' => $res['mode'],
+            'url' => $res['url'] ?? '',
+        ]);
+    }
+
+    /**
+     * POST /api/demo/reset
+     * Menghapus data demo lokal di folder storage/ (kembali ke simulasi awal)
+     */
+    public function resetDemoData(): void
+    {
+        (new PengepulModel())->resetLocal();
+        (new CurahHujanModel())->resetLocal();
+        $this->json(['ok' => true, 'message' => 'Data demo lokal di server telah direset.']);
+    }
+}

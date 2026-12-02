@@ -1,0 +1,14 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Jangan rewrite jika file atau direktori fisik tersedia (CSS, JS, GeoJSON, gambar)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Arahkan seluruh request halaman & /api/* ke Front Controller index.php
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+<IfModule mod_mime.c>
+    AddType application/geo+json .geojson
+</IfModule>

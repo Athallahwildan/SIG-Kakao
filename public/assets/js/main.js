@@ -6,13 +6,10 @@ import {
   MAP_PRODUCTS,
 } from './config.js';
 import {
-  initSupabase,
-  loadSpatialLayers,
-  fetchPengepul,
-  fetchCurahHujan,
-  upsertCurahHujan,
-  resetLocalDemoData,
-} from './supabaseClient.js';
+  fetchBootstrapData,
+  upsertCurahHujanRows,
+  resetDemoDataOnServer,
+} from './apiClient.js';
 import {
   buildRainfallLookup,
   computeWeightedOverlay,
@@ -71,7 +68,6 @@ async function bootstrap() {
   chartManager = new RainfallChartManager('rainfallChart');
   bindEvents();
 
-  initSupabase();
   await loadAllData();
 }
 
@@ -80,24 +76,21 @@ async function loadAllData() {
   if (errBanner) errBanner.classList.add('hidden');
 
   try {
-    const [spatialRes, pengepulRes, rainfallRes] = await Promise.all([
-      loadSpatialLayers(),
-      fetchPengepul(),
-      fetchCurahHujan(),
-    ]);
+    const res = await fetchBootstrapData();
 
-    state.kecamatanGeoJSON = spatialRes.kecamatan;
-    state.kebunGeoJSON = spatialRes.kebun;
-    state.jalanGeoJSON = spatialRes.jalan;
-    state.pengepulRecords = pengepulRes.records;
-    state.rainfallRecords = rainfallRes.records;
+    state.kecamatanGeoJSON = res.data.kecamatan;
+    state.kebunGeoJSON = res.data.kebun;
+    state.jalanGeoJSON = res.data.jalan;
+    state.pengepulRecords = res.data.pengepul || [];
+    state.rainfallRecords = res.data.rainfall || [];
 
+    const src = res.sources || {};
     state.isRealSpatial =
-      spatialRes.sources.kecamatan === 'geojson' ||
-      spatialRes.sources.kebun === 'geojson' ||
-      spatialRes.sources.jalan === 'geojson' ||
-      pengepulRes.source === 'supabase' ||
-      rainfallRes.source === 'supabase';
+      src.kecamatan === 'geojson' ||
+      src.kebun === 'geojson' ||
+      src.jalan === 'geojson' ||
+      src.pengepul === 'supabase' ||
+      src.curahHujan === 'supabase';
 
     rebuildPeriods();
     updateDataStatusBadge();
@@ -162,7 +155,6 @@ function rebuildPeriods(selectPeriod = null) {
   slider.value = String(state.activePeriodIdx);
   updatePeriodLabel();
 
-  // Suggest next consecutive month in demo form
   const latest = state.periods[state.periods.length - 1];
   const periodInput = document.getElementById('inpNewPeriod');
   if (periodInput) periodInput.value = getNextMonthYM(latest);
@@ -177,6 +169,7 @@ function getSourceLabel() {
 }
 
 function recomputeAndRender() {
+  if (!state.kecamatanGeoJSON) return;
   const activePeriod = getActivePeriod();
 
   state.suitabilityMap = computeWeightedOverlay(
@@ -592,14 +585,13 @@ function bindEvents() {
     }
   });
 
-  // Preset buttons for Demo Input
   document.querySelectorAll('.preset-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.getElementById('inpNewRain').value = btn.getAttribute('data-rain');
     });
   });
 
-  // Live Demo: Input 1 Periode Baru
+  // Live Demo: Input 1 Periode Baru -> dikirim ke PHP ApiController -> Supabase / Storage Lokal
   document.getElementById('formAddPeriod').addEventListener('submit', async (e) => {
     e.preventDefault();
     const periode = document.getElementById('inpNewPeriod').value.trim();
@@ -626,9 +618,8 @@ function bindEvents() {
     });
 
     try {
-      await upsertCurahHujan(rows);
-      const rainRes = await fetchCurahHujan();
-      state.rainfallRecords = rainRes.records;
+      const res = await upsertCurahHujanRows(rows);
+      state.rainfallRecords = res.rainfall || state.rainfallRecords;
 
       stopAnimation();
       rebuildPeriods(periode);
@@ -641,7 +632,7 @@ function bindEvents() {
       recomputeAndRender();
 
       showToast(
-        `Periode ${periode} (${rainVal} mm/bln) ditambahkan. Peta dinamis & grafik tren diperbarui.`
+        `Periode ${periode} (${rainVal} mm/bln) ditambahkan (${res.persistedTo === 'supabase' ? 'Supabase' : 'PHP Lokal'}). Peta dinamis & grafik tren diperbarui.`
       );
     } catch (err) {
       showToast(err?.message || 'Gagal menyimpan periode baru.', 'error');
@@ -649,12 +640,16 @@ function bindEvents() {
   });
 
   document.getElementById('btnResetDemoData').addEventListener('click', async () => {
-    stopAnimation();
-    resetLocalDemoData();
-    state.selectedKecamatan = null;
-    document.getElementById('selChartKecamatan').value = '';
-    await loadAllData();
-    showToast('Data demo lokal dikembalikan ke 20 periode awal.', 'warn');
+    try {
+      stopAnimation();
+      await resetDemoDataOnServer();
+      state.selectedKecamatan = null;
+      document.getElementById('selChartKecamatan').value = '';
+      await loadAllData();
+      showToast('Data demo lokal dikembalikan ke 20 periode awal.', 'warn');
+    } catch (err) {
+      showToast(err?.message || 'Gagal mereset data demo.', 'error');
+    }
   });
 }
 

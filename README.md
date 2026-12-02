@@ -1,128 +1,64 @@
-# WebGIS Kesesuaian Lahan Kakao dan Aksesibilitas Kebun ke Pengepul di Kabupaten Pesawaran
+# WebGIS Kesesuaian Lahan Kakao & Aksesibilitas Kebun — Kabupaten Pesawaran (PHP Native MVC + Supabase)
 
-Aplikasi **WebGIS Sistem Pendukung Keputusan (DSS)** berbasis web tanpa *build step* berat (HTML5, CSS3, Vanilla JavaScript ES Modules) untuk menganalisis kesesuaian lahan budidaya kakao, variabilitas curah hujan CHIRPS, aksesibilitas kebun menuju titik pengepul/koperasi, serta prioritas intervensi di **11 Kecamatan Kabupaten Pesawaran, Provinsi Lampung**.
+Versi **PHP Native MVC** (tanpa framework/Composer) dari proyek **WebGIS Kesesuaian Lahan Kakao dan Aksesibilitas Kebun ke Pengepul di Kabupaten Pesawaran — Kelompok IK-02 (S1 Ilmu Komputer, Universitas Lampung)** dengan tampilan dan seluruh fungsionalitas P1–P5 yang 100% identik, serta tetap terhubung ke **Supabase (PostgreSQL + PostGIS)**.
 
-- **Kelompok:** IK-02 (S1 Ilmu Komputer, Universitas Lampung)
-- **Wilayah Studi:** Kabupaten Pesawaran, Provinsi Lampung
-- **Unit Analisis:** 11 Kecamatan (*Gedong Tataan, Negeri Katon, Tegineneng, Way Lima, Kedondong, Way Khilau, Way Ratai, Padang Cermin, Teluk Pandan, Marga Punduh, Punduh Pidada*)
-- **Pengguna Keputusan (DSS):**
-  1. **Dinas Perkebunan/Pertanian Kab. Pesawaran** — pemetaan kesesuaian lahan S1–N, peremajaan kakao, dan perluasan pos pengepul/koperasi.
-  2. **Dinas PUPR Kab. Pesawaran** — prioritas perbaikan jalan produksi & konektivitas sentra kakao terisolasi (*blankspot*).
-  3. **Kelompok Tani & Koperasi Pekebun Kakao** — pencarian pengepul terdekat berbasis rute jalan nyata (OSRM) dan pemantauan tren curah hujan CHIRPS.
-
----
-
-## Fitur Utama
-
-1. **5 Produk Peta Analitik (P1 – P5) & Kartografi Lengkap:**
-   - **P1 · Kesesuaian Lahan Kakao:** *Weighted Overlay* dinamis dengan slider bobot **Lereng (%)**, **Elevasi (mdpl)**, dan **Curah Hujan CHIRPS (mm/bln)** ke kelas *S1 (Sangat Sesuai)*, *S2 (Cukup Sesuai)*, *S3 (Sesuai Marginal)*, dan *N (Tidak Sesuai)*.
-   - **P2 · Dinamika Curah Hujan CHIRPS:** Peta tematik spasio-temporal 20 periode (`2025-04` s.d. `2026-11`) dilengkapi **Time Slider** dan **Animasi Play/Pause** (`0.5x / 1x / 2x`).
-   - **P3 · Aksesibilitas Kebun & Routing Nyata:** Menghitung jarak kebun ke pengepul terdekat dengan **Turf.js** (`nearestPoint`, `distance`) serta rute jalan nyata menggunakan **OSRM Public API** dengan **fallback otomatis ke garis lurus Turf.js** jika offline/rate-limited.
-   - **P4 · Zona Layanan Pengepul (Buffer):** Multi-ring buffer dinamis menggunakan `turf.buffer` (radius inti & luar dapat diatur) untuk mengidentifikasi sentra kebun *blankspot*.
-   - **P5 · Prioritas Intervensi DSS:** Matriks gabungan kesesuaian lahan tinggi × hambatan aksesibilitas beserta rekomendasi aksi khusus untuk Disbun, PUPR, dan Koperasi/Poktan.
-   - Dilengkapi **3 Basemap** (CartoDB Positron, OpenStreetMap, Esri World Imagery Satelit), **Legenda Dinamis**, **Scale Bar Metrik**, **North Arrow**, dan **Koordinat WGS 84 Real-Time**.
-2. **Visualisasi Tren Curah Hujan (Chart.js):** Perbandingan tren 20 periode rata-rata Kabupaten Pesawaran vs kecamatan terpilih dengan pita sorotan zona optimal kakao (`150–250 mm/bulan`).
-3. **Input Data Interaktif & Mode Fallback Otomatis:**
-   - **Form Demo Tambah Pengepul** (mendukung klik koordinat langsung di peta) yang langsung menghitung ulang cakupan buffer P4 dan prioritas DSS P5.
-   - **Upload CSV Curah Hujan CHIRPS** (disertai tombol unduh template CSV) dengan *upsert* otomatis ke Supabase atau penyimpanan lokal.
-   - **Zero-Config Fallback:** Berjalan 100% normal menggunakan data simulasi realistis jika `SUPABASE_URL`/`SUPABASE_ANON_KEY` kosong atau berkas GeoJSON `/data` belum tersedia, dan otomatis beralih ke data asli saat diisi.
-
----
-
-## Struktur Proyek
+## Arsitektur PHP Native MVC + Supabase
 
 ```text
 webgis-kakao-pesawaran/
-├── index.html
-├── css/
-│   └── style.css
-├── js/
-│   ├── config.js          # Konfigurasi Supabase, konstanta 11 kecamatan, bobot default
-│   ├── fallbackData.js    # Simulasi 11 kecamatan, 20 periode CHIRPS, 22 kebun, 15 pengepul
-│   ├── supabaseClient.js  # Koneksi read/insert/upsert Supabase + loader GeoJSON + fallback
-│   ├── analysis.js        # Weighted Overlay, skoring biofisik, Turf.js, OSRM routing, DSS
-│   ├── mapRenderer.js     # Leaflet, 3 basemap, P1-P5, legenda dinamis, scale bar, north arrow
-│   ├── chartManager.js    # Grafik tren curah hujan Chart.js
-│   └── main.js            # Controller UI, time slider, play/pause, form demo, upload CSV
-├── data/
-│   └── README_DATA.md     # Panduan struktur atribut & ekspor GeoJSON dari QGIS (EPSG:4326)
-├── supabase/
-│   └── schema.sql         # Script SQL PostGIS, tabel pengepul & curah_hujan, RLS policies
-├── vercel.json
-└── README.md
+├── app/
+│   ├── Config/Config.php            # Konstanta 11 kecamatan, 20 periode CHIRPS, & kredensial Supabase
+│   ├── Core/
+│   │   ├── Router.php               # Router GET/POST Native PHP (clean URL & ?route= fallback)
+│   │   ├── Controller.php           # Base Controller (render View + respons JSON)
+│   │   └── SupabaseClient.php       # Klien PostgREST Supabase via PHP cURL (aman di server)
+│   ├── Models/
+│   │   ├── FallbackDataModel.php    # Data simulasi 11 kecamatan, 220 CHIRPS, 22 kebun, 15 pengepul
+│   │   ├── WilayahModel.php         # Memuat GeoJSON asli dari public/data/ + fallback otomatis
+│   │   ├── PengepulModel.php        # Read/Insert tabel `pengepul` (Supabase PostGIS / storage lokal)
+│   │   └── CurahHujanModel.php      # Read/Parse CSV di PHP/Upsert tabel `curah_hujan`
+│   ├── Controllers/
+│   │   ├── MapController.php        # GET / -> render halaman WebGIS
+│   │   └── ApiController.php        # REST JSON API (/api/bootstrap, /api/pengepul, /api/curah-hujan/csv, dll.)
+│   └── Views/
+│       └── map/
+│           └── index.html           # View HTML murni (terpisah total dari kode PHP)
+├── public/
+│   ├── index.php                    # Front Controller (Document Root)
+│   ├── .htaccess                    # URL rewriting Apache (Laragon / XAMPP)
+│   ├── assets/css/style.css         # Desain kartografis (identik)
+│   ├── assets/js/                   # apiClient.js, analysis.js, mapRenderer.js, chartManager.js, main.js
+│   └── data/                        # Tempat menaruh file GeoJSON hasil ekspor QGIS (EPSG:4326)
+├── storage/                         # Penyimpanan fallback JSON & runtime config Supabase (gitignored)
+└── supabase/
+    └── schema.sql                   # SQL PostGIS untuk tabel pengepul & curah_hujan + RLS Policies
 ```
 
----
+## Cara Menjalankan di Lokal
 
-## Cara Menjalankan Secara Lokal
-
-Karena aplikasi menggunakan **ES Modules (`type="module"`)**, jalankan melalui server HTTP lokal (bukan `file://` langsung):
-
-### Opsi 1 — VS Code Live Server (Direkomendasikan)
-1. Buka folder `webgis-kakao-pesawaran/` di VS Code.
-2. Klik kanan `index.html` → pilih **Open with Live Server**.
-3. Aplikasi langsung berjalan di `http://127.0.0.1:5500`.
-
-### Opsi 2 — Python HTTP Server
+### Opsi 1 — PHP Built-in Server (Paling Cepat)
+Jalankan dari dalam folder `webgis-kakao-pesawaran`:
 ```bash
-cd webgis-kakao-pesawaran
-python -m http.server 8080
+php -S localhost:8000 -t public
 ```
-Lalu buka `http://localhost:8080` di browser.
+Lalu buka `http://localhost:8000` di browser.
 
-### Opsi 3 — Node.js (`npx serve`)
-```bash
-cd webgis-kakao-pesawaran
-npx serve .
-```
+### Opsi 2 — Laragon / XAMPP
+1. Pindahkan/salin folder `webgis-kakao-pesawaran` ke `C:\laragon\www\` (atau `C:\xampp\htdocs\`).
+2. Di Laragon, buka `http://webgis-kakao-pesawaran.test/public/` (atau atur Document Root virtual host langsung ke subfolder `public/`).
 
----
+## Cara Menghubungkan ke Supabase (Tetap 100% Didukung)
+1. Jalankan seluruh isi `supabase/schema.sql` pada **SQL Editor** proyek Supabase Anda.
+2. Kredensial Supabase disimpan **di sisi server PHP** (tidak terekspos di kode JS browser) melalui salah satu cara:
+   - **Lewat UI Aplikasi:** Klik tombol **Supabase & Data** di pojok kanan atas → masukkan `SUPABASE_URL` & `SUPABASE_ANON_KEY` → klik **Simpan & Hubungkan Ulang** (tersimpan di `storage/supabase_runtime.json`).
+   - **Permanen di kode/server:** Isi konstanta `SUPABASE_URL` dan `SUPABASE_ANON_KEY` pada `app/Config/Config.php` atau set environment variable `SUPABASE_URL` & `SUPABASE_ANON_KEY`.
+3. Jika kredensial belum diisi, server PHP otomatis menjalankan **Mode Fallback Lokal** secara penuh (tambah pengepul dan upload CSV tetap tersimpan di folder `storage/`).
 
-## Cara Menghubungkan Supabase (PostgreSQL + PostGIS)
-
-1. Buat proyek baru di [Supabase](https://supabase.com/).
-2. Buka menu **SQL Editor** → salin seluruh isi berkas `supabase/schema.sql` → klik **Run**.
-   - Script ini mengaktifkan ekstensi **PostGIS**, membuat tabel `pengepul` (kolom `geography(Point, 4326)` + trigger otomatis) dan `curah_hujan` (constraint unik `(nama_kecamatan, periode)`), mengatur **RLS Policies** (*read/insert/update*), serta memasukkan 15 data awal pengepul.
-3. Buka **Project Settings → API**, salin **Project URL** dan **anon public key**.
-4. Masukkan kredensial melalui salah satu cara berikut:
-   - **Permanen (untuk deploy):** Isi `SUPABASE_CONFIG.url` dan `SUPABASE_CONFIG.anonKey` pada `js/config.js`.
-   - **Cepat saat presentasi/demo:** Klik tombol **Supabase & Data** di pojok kanan atas aplikasi, tempel URL & Anon Key, lalu klik **Simpan & Hubungkan Ulang**.
-
----
-
-## Cara Menggunakan Data GeoJSON Asli dari QGIS
-
-1. Siapkan layer batas 11 kecamatan, sentra kebun kakao, jaringan jalan, dan (opsional) pengepul di QGIS.
-2. Pastikan seluruh layer diekspor ke format **GeoJSON** dengan sistem koordinat **`EPSG:4326` (WGS 84)**.
-3. Simpan berkas ke folder `data/` dengan nama:
-   - `data/kecamatan.geojson`
-   - `data/kebun_kakao.geojson`
-   - `data/jalan_pesawaran.geojson`
-   - `data/pengepul.geojson` *(opsional)*
-4. Rincian nama kolom atribut tersedia lengkap di `data/README_DATA.md`.
-5. Muat ulang halaman — lencana status di header akan otomatis berubah menjadi **Spasial: GeoJSON Asli**.
-
----
-
-## Cara Deploy ke Vercel
-
-Aplikasi ini statis murni tanpa proses build, sehingga dapat langsung di-deploy dalam hitungan detik:
-
-### Opsi A — Melalui GitHub + Dashboard Vercel
-1. Push folder `webgis-kakao-pesawaran/` ke repositori GitHub.
-2. Masuk ke [vercel.com](https://vercel.com) → **Add New Project** → pilih repositori tersebut.
-3. Pada **Framework Preset**, biarkan **Other** (tanpa Build Command, Output Directory `.` atau `webgis-kakao-pesawaran` bila berada di subfolder).
-4. Klik **Deploy**.
-
-### Opsi B — Melalui Vercel CLI
-```bash
-cd webgis-kakao-pesawaran
-npx vercel --prod
-```
-
----
-
-## Referensi Metodologi Singkat
-- **Kesesuaian Lahan Kakao (*Theobroma cacao* L.):** Parameter kemiringan lereng (%), elevasi (mdpl), dan curah hujan bulanan (mm/bulan) mengikuti kriteria agroekologi kakao (FAO / Balittri) dengan metode *Weighted Overlay*.
-- **Curah Hujan:** Data seri waktu bulanan CHIRPS (*Climate Hazards Group InfraRed Precipitation with Station data*) periode `2025-04` s.d. `2026-11`.
-- **Aksesibilitas & Layanan:** Analisis kedekatan (*nearest facility*) dan *multi-ring buffer* sisi klien via **Turf.js** serta *network routing* jalan nyata via **OSRM Public API**.
+## Daftar Endpoint API PHP MVC
+- `GET /` — Halaman utama WebGIS (View MVC)
+- `GET /api/bootstrap` — Memuat layer GeoJSON, pengepul, CHIRPS 20 periode, & status sumber data
+- `POST /api/pengepul` — Menyimpan titik pengepul baru ke Supabase PostGIS / storage lokal
+- `POST /api/curah-hujan/csv` — Mengunggah & mem-parsing CSV CHIRPS di server PHP lalu upsert
+- `GET /api/curah-hujan/template` — Mengunduh template CSV curah hujan CHIRPS
+- `POST /api/settings/supabase` — Menyimpan/menghapus kredensial Supabase di server PHP
+- `POST /api/demo/reset` — Mereset data demo lokal di folder `storage/`
