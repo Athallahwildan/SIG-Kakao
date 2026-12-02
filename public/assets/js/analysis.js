@@ -1,3 +1,13 @@
+/**
+ * analysis.js
+ * Mesin Analisis Spasial & Sistem Pendukung Keputusan (DSS):
+ * 1. Skoring Biofisik Kakao (Lereng, Elevasi, Curah Hujan CHIRPS) & Weighted Overlay (P1)
+ * 2. Analisis Variabilitas Curah Hujan Bulanan & Agregasi Kabupaten (P2)
+ * 3. Analisis Aksesibilitas Kebun -> Pengepul Terdekat dengan Turf.js (nearestPoint, distance) (P3)
+ * 4. Routing Jalan Nyata via OSRM Public API dengan fallback otomatis ke garis lurus Turf.js (P3)
+ * 5. Multi-Ring Buffer Zona Layanan Pengepul dengan Turf.js buffer (P4)
+ * 6. Matriks Prioritas Intervensi DSS untuk Disbun, PUPR, dan Kelompok Tani/Koperasi (P5)
+ */
 
 import { COLOR_PALETTES, OSRM_CONFIG } from './config.js';
 
@@ -48,30 +58,44 @@ export function classifySuitabilityScore(compositeScore) {
 }
 
 /**
- * Menghitung skoring kesesuaian curah hujan kakao untuk seluruh kecamatan pada periode tertentu
+ * Menghitung Weighted Overlay untuk seluruh kecamatan pada periode/mode hujan tertentu
  */
 export function computeWeightedOverlay(kecamatanGeoJSON, rainfallLookup, weights, activePeriod, rainfallMode = 'selected') {
+  const totalW = (Number(weights.lereng) || 0) + (Number(weights.elevasi) || 0) + (Number(weights.hujan) || 0);
+  const wL = totalW > 0 ? Number(weights.lereng) / totalW : 0.35;
+  const wE = totalW > 0 ? Number(weights.elevasi) / totalW : 0.30;
+  const wH = totalW > 0 ? Number(weights.hujan) / totalW : 0.35;
+
   const resultMap = new Map();
 
   kecamatanGeoJSON.features.forEach((feat) => {
     const p = feat.properties || {};
     const nama = p.nama_kecamatan || p.NAMOBJ || p.kecamatan || 'Tanpa Nama';
+    const lereng = Number(p.lereng_persen ?? p.slope ?? 10);
+    const elevasi = Number(p.elevasi_mdpl ?? p.elevation ?? 150);
 
     const rainInfo = getKecamatanRainfallInfo(rainfallLookup, nama, activePeriod);
     const rainVal = rainfallMode === 'annual_avg' ? rainInfo.avgAllPeriods : rainInfo.currentMonth;
 
+    const sL = scoreSlope(lereng);
+    const sE = scoreElevation(elevasi);
     const sH = scoreRainfall(rainVal);
-    const composite = Number(sH.score.toFixed(2));
+
+    const composite = Number((wL * sL.score + wE * sE.score + wH * sH.score).toFixed(2));
     const kelas = classifySuitabilityScore(composite);
 
     resultMap.set(nama.toLowerCase(), {
       nama_kecamatan: nama,
       kode_kec: p.kode_kec || '',
+      lereng_persen: lereng,
+      elevasi_mdpl: elevasi,
       hujan_digunakan_mm: Number(rainVal.toFixed(1)),
       hujan_bulan_aktif_mm: Number(rainInfo.currentMonth.toFixed(1)),
       hujan_rata_rata_mm: Number(rainInfo.avgAllPeriods.toFixed(1)),
+      skor_lereng: sL,
+      skor_elevasi: sE,
       skor_hujan: sH,
-      bobot_efektif: { hujan: 1 },
+      bobot_efektif: { lereng: wL, elevasi: wE, hujan: wH },
       skor_total: composite,
       kelas_kesesuaian: kelas.code,
       label_kesesuaian: kelas.name,
@@ -448,7 +472,7 @@ export function computeDSSPriorities(suitabilityMap, accessByKecamatan, pengepul
         ? `Bangun pos pengepul/koperasi baru & peremajaan klon unggul (${suit.luas_kakao_ha.toLocaleString('id-ID')} ha).`
         : suit.kelas_kesesuaian === 'S1'
         ? `Pertahankan sentra kakao utama; fasilitasi sertifikasi fermentasi & penguatan poktan.`
-        : `Fasilitasi peremajaan klon unggul, pengaturan penaung & drainase kebun.`;
+        : `Terapkan konservasi tanah/terasering (lereng ${suit.lereng_persen}%) & penaung kakao.`;
 
     const rekomPupr =
       acc.avgEstRoadKm > 10 || acc.blankspotCount > 0

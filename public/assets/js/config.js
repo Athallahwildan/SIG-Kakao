@@ -15,6 +15,15 @@ export const APP_INFO = {
   maxZoom: 18,
 };
 
+/**
+ * Konfigurasi Supabase (PostgreSQL + PostGIS)
+ * Isi SUPABASE_URL dan SUPABASE_ANON_KEY dengan kredensial proyek Supabase Anda.
+ * Jika dibiarkan kosong (''), aplikasi otomatis berjalan pada Mode Simulasi Lokal (Fallback)
+ * dan tetap mendukung tambah pengepul & upload CSV melalui state + localStorage.
+ *
+ * Tips: Anda juga dapat mengisi kredensial langsung melalui tombol "Pengaturan Koneksi"
+ * di antarmuka web (disimpan di localStorage browser) tanpa mengubah kode sumber.
+ */
 export const SUPABASE_CONFIG = {
   url: '',      // Contoh: 'https://xxxxxxxxxxxx.supabase.co'
   anonKey: '',  // Contoh: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
@@ -122,8 +131,17 @@ export const CHIRPS_PERIODS = [
   '2026-10', '2026-11',
 ];
 
+/**
+ * Bobot default Weighted Overlay Kesesuaian Lahan Kakao (total = 100%)
+ * Mengacu pada parameter biofisik utama budidaya kakao (Theobroma cacao L.):
+ * - Lereng (kemiringan lahan, %)
+ * - Elevasi (ketinggian tempat, mdpl)
+ * - Curah Hujan (CHIRPS bulanan/rata-rata, mm/bulan)
+ */
 export const DEFAULT_WEIGHTS = {
-  hujan: 100,
+  lereng: 35,
+  elevasi: 30,
+  hujan: 35,
 };
 
 /**

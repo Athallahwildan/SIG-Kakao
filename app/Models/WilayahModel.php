@@ -4,17 +4,16 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Config\Config;
-use App\Core\SupabaseClient;
 
+/**
+ * WilayahModel.php
+ * Memuat layer vektor GeoJSON asli dari public/data/*.geojson bila tersedia & memiliki fitur,
+ * mendukung variasi nama berkas QGIS (batas_kecamatan.geojson, batas_kabupaten.geojson),
+ * konversi otomatis UTM 48S (EPSG:32748) -> WGS 84 (EPSG:4326) & centroid poligon kebun,
+ * serta fallback ke FallbackDataModel jika belum ada/masih kosong.
+ */
 class WilayahModel
 {
-    private SupabaseClient $supabase;
-
-    public function __construct(?SupabaseClient $supabase = null)
-    {
-        $this->supabase = $supabase ?? new SupabaseClient();
-    }
-
     /**
      * @return array{kecamatan: array<string, mixed>, kebun: array<string, mixed>, jalan: array<string, mixed>, layerTambahan: array<string, mixed>, sources: array<string, string>}
      */
@@ -28,15 +27,12 @@ class WilayahModel
             $kec['data'] = $this->enrichKecamatanGeoJson($kec['data']);
         }
 
-        $keb = $this->loadKebunFromSupabase();
-        if ($keb === null) {
-            $keb = $this->loadFirstAvailableGeoJson(
-                ['kebun_kakao.geojson'],
-                fn() => FallbackDataModel::getKebunGeoJSON()
-            );
-            if ($keb['source'] === 'geojson') {
-                $keb['data'] = $this->normalizeKebunGeoJson($keb['data'], $kec['data']['features'] ?? []);
-            }
+        $keb = $this->loadFirstAvailableGeoJson(
+            ['kebun_kakao.geojson'],
+            fn() => FallbackDataModel::getKebunGeoJSON()
+        );
+        if ($keb['source'] === 'geojson') {
+            $keb['data'] = $this->normalizeKebunGeoJson($keb['data'], $kec['data']['features'] ?? []);
         }
 
         $jln = $this->loadFirstAvailableGeoJson(
@@ -102,28 +98,6 @@ class WilayahModel
     }
 
     /**
-     * Memuat layer kebun_kakao dari Supabase PostGIS (RPC get_kebun_kakao_geojson) bila tersedia & terisi.
-     *
-     * @return ?array{data: array<string, mixed>, source: string}
-     */
-    private function loadKebunFromSupabase(): ?array
-    {
-        if (!$this->supabase->isConfigured()) {
-            return null;
-        }
-        $res = $this->supabase->rpc('get_kebun_kakao_geojson');
-        if (
-            $res['ok']
-            && is_array($res['data'])
-            && ($res['data']['type'] ?? '') === 'FeatureCollection'
-            && !empty($res['data']['features'])
-        ) {
-            return ['data' => $res['data'], 'source' => 'supabase'];
-        }
-        return null;
-    }
-
-    /**
      * @param array<int, string> $fileNames
      * @param callable(): array<string, mixed> $fallbackFn
      * @return array{data: array<string, mixed>, source: string}
@@ -144,6 +118,9 @@ class WilayahModel
     }
 
     /**
+     * Melengkapi atribut lereng_persen, elevasi_mdpl, dan data kakao bila GeoJSON QGIS
+     * hanya berisi batas administrasi (mis. NAMOBJ / WADMKC).
+     *
      * @param array<string, mixed> $fc
      * @return array<string, mixed>
      */
@@ -168,7 +145,7 @@ class WilayahModel
                 $props['nama_kecamatan'] = $nama;
             }
             if ($ref !== null) {
-                foreach (['kode_kec', 'luas_ha', 'luas_kakao_ha', 'produksi_ton'] as $field) {
+                foreach (['kode_kec', 'lereng_persen', 'elevasi_mdpl', 'luas_ha', 'luas_kakao_ha', 'produksi_ton'] as $field) {
                     if (!isset($props[$field]) || $props[$field] === null || $props[$field] === '') {
                         $props[$field] = $ref[$field];
                     }

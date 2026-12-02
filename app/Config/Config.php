@@ -3,6 +3,11 @@ declare(strict_types=1);
 
 namespace App\Config;
 
+/**
+ * Config.php
+ * Konfigurasi pusat aplikasi WebGIS PHP Native MVC + Supabase (PostgreSQL/PostGIS)
+ * Kabupaten Pesawaran, Provinsi Lampung — Kelompok IK-02 (S1 Ilmu Komputer, Unila)
+ */
 class Config
 {
     public const APP_TITLE = 'WebGIS Kesesuaian Lahan Kakao & Aksesibilitas Kebun ke Pengepul';
@@ -10,8 +15,12 @@ class Config
     public const APP_REGION = 'Kabupaten Pesawaran, Provinsi Lampung';
     public const APP_GROUP = 'Kelompok IK-02 — S1 Ilmu Komputer, Universitas Lampung';
 
-    public const SUPABASE_URL = 'https://vdrzrhzmcpiosocxnrfv.supabase.co';      // Contoh: 'https://xxxxxxxxxxxx.supabase.co'
-    public const SUPABASE_ANON_KEY = 'sb_publishable_UsMWgz1-IjjPAEalCEy7xA_432cPPMf'; // Contoh: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+    /**
+     * Kredensial Supabase (opsional — dapat juga diisi lewat modal "Supabase & Data" di UI).
+     * Jika kosong, aplikasi otomatis berjalan pada Mode Fallback Lokal di sisi server PHP.
+     */
+    public const SUPABASE_URL = 'https://vdrzrhzmcpiosocxnrfv.supabase.co/rest/v1/';      // Contoh: 'https://xxxxxxxxxxxx.supabase.co'
+    public const SUPABASE_ANON_KEY = ''; // Contoh: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
 
     public const TABLE_PENGEPUL = 'pengepul';
     public const TABLE_CURAH_HUJAN = 'curah_hujan';
@@ -57,17 +66,9 @@ class Config
     {
         $dir = self::rootDir() . DIRECTORY_SEPARATOR . 'storage';
         if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+            mkdir($dir, 0775, true);
         }
-        if (is_dir($dir) && is_writable($dir)) {
-            return $dir;
-        }
-        // Fallback ke direktori sementara sistem (mis. /tmp pada Vercel serverless)
-        $tmpDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'sig_kakao_storage';
-        if (!is_dir($tmpDir)) {
-            @mkdir($tmpDir, 0775, true);
-        }
-        return $tmpDir;
+        return $dir;
     }
 
     public static function viewsDir(): string
@@ -75,12 +76,12 @@ class Config
         return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'Views';
     }
 
+    /**
+     * Menghitung BASE_URL otomatis agar jalan di Virtual Host, Laragon/XAMPP subfolder, maupun php -S
+     */
     public static function baseUrl(): string
     {
         $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php');
-        if ($scriptName === '/api/index.php') {
-            return '';
-        }
         $dir = rtrim(dirname($scriptName), '/');
         return ($dir === '' || $dir === '.') ? '' : $dir;
     }

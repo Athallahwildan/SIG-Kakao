@@ -5,6 +5,16 @@ namespace App\Core;
 
 use App\Config\Config;
 
+/**
+ * SupabaseClient.php
+ * Klien REST API Supabase (PostgreSQL + PostGIS) di sisi server PHP Native.
+ * Menggunakan PHP cURL (otomatis fallback ke stream HTTP bila cURL tidak aktif).
+ *
+ * Keunggulan di PHP MVC:
+ * - Kredensial Supabase disimpan aman di sisi server (Config.php / storage/supabase_runtime.json),
+ *   tidak terekspos di kode JavaScript klien.
+ * - Menggunakan skema tabel PostGIS yang 100% sama dengan supabase/schema.sql.
+ */
 class SupabaseClient
 {
     private string $url = '';
@@ -13,11 +23,7 @@ class SupabaseClient
     public function __construct()
     {
         $creds = self::getCredentials();
-        $cleanUrl = rtrim($creds['url'], '/');
-        if (str_ends_with($cleanUrl, '/rest/v1')) {
-            $cleanUrl = substr($cleanUrl, 0, -strlen('/rest/v1'));
-        }
-        $this->url = $cleanUrl;
+        $this->url = rtrim($creds['url'], '/');
         $this->anonKey = $creds['anonKey'];
     }
 
@@ -174,22 +180,6 @@ class SupabaseClient
     }
 
     /**
-     * Memanggil fungsi RPC PostgreSQL di Supabase
-     *
-     * @param array<string, mixed> $params
-     * @return array{ok: bool, status: int, data: mixed, error: ?string}
-     */
-    public function rpc(string $functionName, array $params = []): array
-    {
-        if (!$this->isConfigured()) {
-            return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'Supabase belum dikonfigurasi'];
-        }
-
-        $endpoint = $this->url . '/rest/v1/rpc/' . rawurlencode($functionName);
-        return $this->request('POST', $endpoint, (object) $params);
-    }
-
-    /**
      * Eksekusi HTTP request ke PostgREST Supabase
      *
      * @param mixed $body
@@ -198,15 +188,12 @@ class SupabaseClient
      */
     private function request(string $method, string $url, $body = null, array $extraHeaders = []): array
     {
-        $baseHeaders = [
+        $headers = array_merge([
             'apikey: ' . $this->anonKey,
+            'Authorization: Bearer ' . $this->anonKey,
             'Accept: application/json',
             'Content-Type: application/json',
-        ];
-        if (!str_starts_with($this->anonKey, 'sb_')) {
-            $baseHeaders[] = 'Authorization: Bearer ' . $this->anonKey;
-        }
-        $headers = array_merge($baseHeaders, $extraHeaders);
+        ], $extraHeaders);
 
         $payload = $body !== null ? json_encode($body, JSON_UNESCAPED_UNICODE) : null;
 
@@ -217,13 +204,6 @@ class SupabaseClient
             curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
             curl_setopt($ch, CURLOPT_TIMEOUT, 8);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-            $caInfo = (string) ini_get('curl.cainfo');
-            if ($caInfo === '' || !is_file($caInfo)) {
-                curl_setopt($ch, CURLOPT_CAINFO, '');
-                if (defined('CURLSSLOPT_NATIVE_CA')) {
-                    curl_setopt($ch, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
-                }
-            }
             if ($payload !== null) {
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
             }
