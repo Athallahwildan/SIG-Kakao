@@ -67,7 +67,7 @@
       <div class="sidebar-tabs" role="tablist" aria-label="Navigasi panel">
         <button type="button" class="tab-btn active" data-tab="tabMaps" role="tab" aria-selected="true" aria-controls="tabMaps">Peta (P1-P5)</button>
         <button type="button" class="tab-btn" data-tab="tabDss" role="tab" aria-selected="false" aria-controls="tabDss">Analisis &amp; DSS</button>
-        <button type="button" class="tab-btn" data-tab="tabDemo" role="tab" aria-selected="false" aria-controls="tabDemo">Input Demo</button>
+        <button type="button" class="tab-btn" data-tab="tabDemo" role="tab" aria-selected="false" aria-controls="tabDemo">Kelola Pengepul</button>
       </div>
 
       <div class="sidebar-scroll">
@@ -207,65 +207,29 @@
               <span id="pgFormModeBadge" class="mini-badge">Tambah Baru</span>
             </div>
             <p class="helper-text">
-              Tambah, ubah, atau hapus titik pengepul/koperasi langsung dari web. Klik titik pengepul di peta untuk Edit atau Hapus.
+              Cukup isi nama pengepul dan pilih lokasinya di peta. Klik titik pengepul di peta untuk Edit atau Hapus.
             </p>
             <form id="formPengepul" class="compact-form">
               <input type="hidden" id="inpPgId" value="" />
 
               <div class="field-group">
-                <label for="inpPgNama">Nama Pengepul / Koperasi</label>
-                <input type="text" id="inpPgNama" class="form-control" placeholder="Mis. Koperasi Tani Kakao Makmur" required />
-              </div>
-
-              <div class="field-row-2">
-                <div class="field-group">
-                  <label for="inpPgJenis">Jenis</label>
-                  <select id="inpPgJenis" class="form-control">
-                    <option value="Koperasi">Koperasi</option>
-                    <option value="Pengepul Besar">Pengepul Besar</option>
-                    <option value="Pedagang Pengumpul">Pedagang Pengumpul</option>
-                  </select>
-                </div>
-                <div class="field-group">
-                  <label for="inpPgKecamatan">Kecamatan</label>
-                  <select id="inpPgKecamatan" class="form-control"></select>
-                </div>
-              </div>
-
-              <div class="field-group">
-                <label for="inpPgAlamat">Alamat / Desa</label>
-                <input type="text" id="inpPgAlamat" class="form-control" placeholder="Desa / Pekon, Kab. Pesawaran" />
-              </div>
-
-              <div class="field-row-2">
-                <div class="field-group">
-                  <label for="inpPgKapasitas">Kapasitas (ton/bln)</label>
-                  <input type="number" id="inpPgKapasitas" class="form-control mono" value="25" min="1" step="0.5" required />
-                </div>
-                <div class="field-group">
-                  <label for="inpPgHarga">Harga (Rp/kg)</label>
-                  <input type="number" id="inpPgHarga" class="form-control mono" value="51500" min="1000" step="500" required />
-                </div>
-              </div>
-
-              <div class="field-group">
-                <label for="inpPgKontak">Kontak / WhatsApp</label>
-                <input type="text" id="inpPgKontak" class="form-control" placeholder="0812-xxxx-xxxx" />
+                <label for="inpPgNama">Nama Pengepul</label>
+                <input type="text" id="inpPgNama" class="form-control" placeholder="Mis. Pengepul Kakao Sukaraja" required />
               </div>
 
               <div class="field-row-2">
                 <div class="field-group">
                   <label for="inpPgLat">Lintang (Lat)</label>
-                  <input type="number" id="inpPgLat" class="form-control mono" value="-5.4015" step="0.0001" required />
+                  <input type="number" id="inpPgLat" class="form-control mono" value="-5.40150" step="0.00001" required />
                 </div>
                 <div class="field-group">
                   <label for="inpPgLng">Bujur (Lng)</label>
-                  <input type="number" id="inpPgLng" class="form-control mono" value="105.0842" step="0.0001" required />
+                  <input type="number" id="inpPgLng" class="form-control mono" value="105.08420" step="0.00001" required />
                 </div>
               </div>
 
               <button type="button" id="btnPickPgCoord" class="btn-secondary full-width">
-                Pilih Koordinat di Peta
+                Pilih Lokasi di Peta
               </button>
 
               <div class="form-actions-row">
@@ -277,51 +241,6 @@
                 </button>
               </div>
             </form>
-          </div>
-
-          <div class="panel-section">
-            <h2 class="section-heading">Demo Input 1 Periode Baru</h2>
-            <p class="helper-text">
-              Masukkan 1 periode curah hujan baru saat presentasi. Peta dinamis (P5), peta hujan (P3), slider waktu, dan grafik tren langsung diperbarui.
-            </p>
-            <form id="formAddPeriod" class="compact-form">
-              <div class="field-group">
-                <label for="inpNewPeriod">Periode Baru (YYYY-MM)</label>
-                <input type="month" id="inpNewPeriod" class="form-control mono" value="2026-12" required />
-              </div>
-
-              <div class="field-group">
-                <label for="inpNewKecamatan">Wilayah Target</label>
-                <select id="inpNewKecamatan" class="form-control">
-                  <option value="ALL">Semua 11 Kecamatan (Serentak)</option>
-                </select>
-              </div>
-
-              <div class="field-group">
-                <label for="inpNewRain">Curah Hujan (mm/bulan)</label>
-                <input type="number" id="inpNewRain" class="form-control mono" value="345" min="10" max="600" step="5" required />
-              </div>
-
-              <div class="preset-row" role="group" aria-label="Preset nilai cepat curah hujan">
-                <button type="button" class="preset-btn" data-rain="85">Kering 85</button>
-                <button type="button" class="preset-btn" data-rain="200">Optimal 200</button>
-                <button type="button" class="preset-btn" data-rain="350">Ekstrem 350</button>
-              </div>
-
-              <button type="submit" id="btnSubmitPeriod" class="btn-primary full-width">
-                Simpan Periode &amp; Perbarui Peta
-              </button>
-            </form>
-          </div>
-
-          <div class="panel-section">
-            <h2 class="section-heading">Reset Latihan Demo</h2>
-            <p class="helper-text">
-              Menghapus periode tambahan yang dimasukkan selama demo dan mengembalikan 20 periode awal (2025-04 s.d. 2026-11).
-            </p>
-            <button type="button" id="btnResetDemoData" class="btn-danger-ghost full-width">
-              Reset Data Demo Lokal
-            </button>
           </div>
         </section>
       </div>

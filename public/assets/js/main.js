@@ -71,8 +71,9 @@ async function bootstrap() {
       if (!state.isPickingPengepulCoord) return;
       document.getElementById('inpPgLat').value = lat.toFixed(5);
       document.getElementById('inpPgLng').value = lng.toFixed(5);
+      mapRenderer.setPickPreview(lat, lng);
       setPickCoordMode(false);
-      showToast(`Koordinat dipilih: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+      showToast(`Lokasi dipilih: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
     },
   });
 
@@ -132,10 +133,12 @@ function initSelectOptions() {
     opt1.textContent = `Kec. ${k.nama}`;
     chartSel.appendChild(opt1);
 
-    const opt2 = document.createElement('option');
-    opt2.value = k.nama;
-    opt2.textContent = `Kec. ${k.nama}`;
-    demoSel.appendChild(opt2);
+    if (demoSel) {
+      const opt2 = document.createElement('option');
+      opt2.value = k.nama;
+      opt2.textContent = `Kec. ${k.nama}`;
+      demoSel.appendChild(opt2);
+    }
 
     if (pgKecSel) {
       const opt3 = document.createElement('option');
@@ -435,15 +438,13 @@ function handleSelectPengepul(pg) {
   updateChart();
 
   const served = state.kebunAnalysis.items.filter((k) => k.nearestPengepul?.id === pg.id);
-  document.getElementById('inspectorBadge').textContent = pg.jenis || 'Pengepul';
+  document.getElementById('inspectorBadge').textContent = 'Pengepul';
   document.getElementById('inspectorContent').innerHTML = `
     <h3 class="insp-title">${pg.nama}</h3>
-    <p class="insp-sub">${pg.alamat} · Kec. ${pg.kecamatan}</p>
+    <p class="insp-sub">Kec. ${pg.kecamatan}</p>
     <div class="insp-grid">
-      <div class="insp-stat"><span>Kapasitas</span><strong>${pg.kapasitas_ton_bln} ton/bln</strong></div>
-      <div class="insp-stat"><span>Harga Indikatif</span><strong>Rp ${Number(pg.harga_per_kg || 0).toLocaleString('id-ID')}/kg</strong></div>
       <div class="insp-stat"><span>Sentra Terdekat</span><strong>${served.length} kebun</strong></div>
-      <div class="insp-stat"><span>Koordinat</span><strong>${pg.lat.toFixed(3)}, ${pg.lng.toFixed(3)}</strong></div>
+      <div class="insp-stat"><span>Koordinat</span><strong>${pg.lat.toFixed(4)}, ${pg.lng.toFixed(4)}</strong></div>
     </div>
     <div class="insp-actions">
       <button type="button" id="btnEditSelectedPengepul" class="btn-secondary">Ubah Data</button>
@@ -476,10 +477,13 @@ function handleSelectPengepul(pg) {
 
 function setPickCoordMode(active) {
   state.isPickingPengepulCoord = active;
+  if (mapRenderer) {
+    mapRenderer.setPickMode(active);
+  }
   const btn = document.getElementById('btnPickPgCoord');
   const mapEl = document.getElementById('map');
   if (btn) {
-    btn.textContent = active ? 'Klik Lokasi di Peta... (Batal)' : 'Pilih Koordinat di Peta';
+    btn.textContent = active ? 'Klik Lokasi di Peta... (Batal)' : 'Pilih Lokasi di Peta';
   }
   if (mapEl) {
     mapEl.style.cursor = active ? 'crosshair' : '';
@@ -490,12 +494,6 @@ function startEditPengepul(pg) {
   switchTab('tabDemo');
   document.getElementById('inpPgId').value = String(pg.id);
   document.getElementById('inpPgNama').value = pg.nama || '';
-  document.getElementById('inpPgJenis').value = pg.jenis || 'Koperasi';
-  document.getElementById('inpPgKecamatan').value = pg.kecamatan || KECAMATAN_LIST[0].nama;
-  document.getElementById('inpPgAlamat').value = pg.alamat || '';
-  document.getElementById('inpPgKapasitas').value = pg.kapasitas_ton_bln ?? 25;
-  document.getElementById('inpPgHarga').value = pg.harga_per_kg ?? 51500;
-  document.getElementById('inpPgKontak').value = pg.kontak || '';
   document.getElementById('inpPgLat').value = Number(pg.lat).toFixed(5);
   document.getElementById('inpPgLng').value = Number(pg.lng).toFixed(5);
 
@@ -509,14 +507,15 @@ function resetPengepulForm() {
   const form = document.getElementById('formPengepul');
   if (form) form.reset();
   document.getElementById('inpPgId').value = '';
-  document.getElementById('inpPgKapasitas').value = '25';
-  document.getElementById('inpPgHarga').value = '51500';
-  document.getElementById('inpPgLat').value = '-5.4015';
-  document.getElementById('inpPgLng').value = '105.0842';
+  document.getElementById('inpPgLat').value = '-5.40150';
+  document.getElementById('inpPgLng').value = '105.08420';
   document.getElementById('pgFormModeBadge').textContent = 'Tambah Baru';
   document.getElementById('btnSubmitPengepul').textContent = 'Tambah Pengepul';
   document.getElementById('btnCancelEditPengepul').classList.add('hidden');
   setPickCoordMode(false);
+  if (mapRenderer) {
+    mapRenderer.clearPickPreview();
+  }
 }
 
 function setActiveProduct(code) {
@@ -699,12 +698,6 @@ function bindEvents() {
     const payload = {
       id,
       nama: document.getElementById('inpPgNama').value.trim(),
-      jenis: document.getElementById('inpPgJenis').value,
-      kecamatan: document.getElementById('inpPgKecamatan').value,
-      alamat: document.getElementById('inpPgAlamat').value.trim() || 'Kabupaten Pesawaran',
-      kapasitas_ton_bln: Number(document.getElementById('inpPgKapasitas').value),
-      harga_per_kg: Number(document.getElementById('inpPgHarga').value),
-      kontak: document.getElementById('inpPgKontak').value.trim() || '-',
       lat: Number(document.getElementById('inpPgLat').value),
       lng: Number(document.getElementById('inpPgLng').value),
     };
@@ -737,8 +730,8 @@ function bindEvents() {
     }
   });
 
-  // Live Demo: Input 1 Periode Baru -> dikirim ke PHP ApiController -> Supabase / Storage Lokal
-  document.getElementById('formAddPeriod').addEventListener('submit', async (e) => {
+  // Live Demo: Input 1 Periode Baru (opsional jika elemen form tersedia)
+  document.getElementById('formAddPeriod')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const periode = document.getElementById('inpNewPeriod').value.trim();
     const targetKec = document.getElementById('inpNewKecamatan').value;
@@ -785,7 +778,7 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('btnResetDemoData').addEventListener('click', async () => {
+  document.getElementById('btnResetDemoData')?.addEventListener('click', async () => {
     try {
       stopAnimation();
       await resetDemoDataOnServer();

@@ -124,20 +124,26 @@ class PengepulModel
         $lng = isset($payload['lng']) ? (float) $payload['lng'] : NAN;
 
         if ($nama === '') {
-            throw new \InvalidArgumentException('Nama pengepul / koperasi wajib diisi.');
+            throw new \InvalidArgumentException('Nama pengepul wajib diisi.');
         }
         if (is_nan($lat) || is_nan($lng) || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
             throw new \InvalidArgumentException('Koordinat lintang/bujur tidak valid.');
         }
 
+        $kecamatan = trim((string) ($payload['kecamatan'] ?? ''));
+        if ($kecamatan === '') {
+            $kecFeatures = WilayahModel::loadKecamatanFeatures();
+            $kecamatan = WilayahModel::findKecamatanByPoint($lng, $lat, $kecFeatures, 'Pesawaran');
+        }
+
         return [
             'nama' => $nama,
-            'jenis' => trim((string) ($payload['jenis'] ?? 'Koperasi')) ?: 'Koperasi',
-            'kecamatan' => trim((string) ($payload['kecamatan'] ?? 'Gedong Tataan')) ?: 'Gedong Tataan',
+            'jenis' => 'Pengepul',
+            'kecamatan' => $kecamatan,
             'alamat' => trim((string) ($payload['alamat'] ?? 'Kabupaten Pesawaran')) ?: 'Kabupaten Pesawaran',
-            'kapasitas_ton_bln' => max(1, (float) ($payload['kapasitas_ton_bln'] ?? 25)),
-            'harga_per_kg' => max(1000, (int) ($payload['harga_per_kg'] ?? 51500)),
-            'kontak' => trim((string) ($payload['kontak'] ?? '-')) ?: '-',
+            'kapasitas_ton_bln' => 0,
+            'harga_per_kg' => 0,
+            'kontak' => '-',
             'lat' => $lat,
             'lng' => $lng,
         ];
@@ -152,15 +158,14 @@ class PengepulModel
         $clean = $this->validateAndSanitize($payload);
 
         if ($this->supabase->isConfigured()) {
-            $sbBody = $clean;
-            $sbBody['geom'] = sprintf('SRID=4326;POINT(%F %F)', $clean['lng'], $clean['lat']);
-            $res = $this->supabase->insert(Config::TABLE_PENGEPUL, [$sbBody]);
+            $res = $this->supabase->insert(Config::TABLE_PENGEPUL, [$clean]);
             if ($res['ok'] && is_array($res['data']) && !empty($res['data'][0])) {
                 return [
                     'record' => $this->normalizeRow($res['data'][0], 0, true),
                     'persistedTo' => 'supabase',
                 ];
             }
+            throw new \RuntimeException('Gagal menyimpan ke Supabase: ' . ($res['error'] ?? 'HTTP ' . $res['status']));
         }
 
         // Simpan ke storage/local_pengepul.json (mode fallback server)
@@ -194,9 +199,7 @@ class PengepulModel
         $clean = $this->validateAndSanitize($payload);
 
         if ($this->supabase->isConfigured() && ctype_digit($id)) {
-            $sbBody = $clean;
-            $sbBody['geom'] = sprintf('SRID=4326;POINT(%F %F)', $clean['lng'], $clean['lat']);
-            $res = $this->supabase->update(Config::TABLE_PENGEPUL, 'id=eq.' . $id, $sbBody);
+            $res = $this->supabase->update(Config::TABLE_PENGEPUL, 'id=eq.' . $id, $clean);
             if ($res['ok'] && is_array($res['data']) && !empty($res['data'][0])) {
                 return [
                     'record' => $this->normalizeRow($res['data'][0], 0, true),
@@ -331,7 +334,7 @@ class PengepulModel
         return [
             'id' => $id,
             'nama' => (string) ($row['nama'] ?? $row['nama_pengepul'] ?? $row['Name'] ?? $row['name'] ?? 'Pengepul Kakao'),
-            'jenis' => (string) ($row['jenis'] ?? 'Pengepul Besar'),
+            'jenis' => 'Pengepul',
             'kecamatan' => (string) ($row['kecamatan'] ?? $row['nama_kecamatan'] ?? 'Gedong Tataan'),
             'alamat' => (string) ($row['alamat'] ?? $row['description'] ?? '-'),
             'kapasitas_ton_bln' => (float) ($row['kapasitas_ton_bln'] ?? $row['kapasitas'] ?? 25),

@@ -8,6 +8,8 @@ export class MapRenderer {
     this.map = null;
     this.basemaps = {};
     this.activeBasemapKey = 'osm';
+    this.isPickingCoord = false;
+    this.pickPreviewMarker = null;
 
     this.layers = {
       kecamatan: null,
@@ -227,6 +229,10 @@ export class MapRenderer {
 
         layer.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
+          if (this.isPickingCoord) {
+            if (this.callbacks.onMapClick) this.callbacks.onMapClick(e.latlng.lat, e.latlng.lng);
+            return;
+          }
           if (this.callbacks.onSelectKecamatan) {
             this.callbacks.onSelectKecamatan(nama);
           }
@@ -426,6 +432,10 @@ export class MapRenderer {
 
       layer.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
+        if (this.isPickingCoord) {
+          if (this.callbacks.onMapClick) this.callbacks.onMapClick(e.latlng.lat, e.latlng.lng);
+          return;
+        }
         if (this.callbacks.onSelectKebun) this.callbacks.onSelectKebun(item);
       });
 
@@ -439,10 +449,9 @@ export class MapRenderer {
     if (!pengepulRecords) return;
 
     pengepulRecords.forEach((pg) => {
-      const isKoperasi = String(pg.jenis || '').toLowerCase().includes('koperasi');
       const icon = L.divIcon({
         className: 'pengepul-div-icon',
-        html: `<div class="pg-marker ${isKoperasi ? 'pg-marker-kop' : 'pg-marker-std'}" title="${pg.nama}"><span>${isKoperasi ? 'K' : 'P'}</span></div>`,
+        html: `<div class="pg-marker pg-marker-std" title="${pg.nama}"><span>P</span></div>`,
         iconSize: [22, 22],
         iconAnchor: [11, 11],
       });
@@ -450,19 +459,45 @@ export class MapRenderer {
       const marker = L.marker([pg.lat, pg.lng], { icon, pane: 'panePoints' });
       marker.bindTooltip(
         `<div class="tt-title">${pg.nama}</div>
-         <div class="tt-row"><span>Jenis:</span> <strong>${pg.jenis}</strong></div>
-         <div class="tt-row"><span>Kecamatan:</span> ${pg.kecamatan}</div>
-         <div class="tt-row"><span>Kapasitas:</span> ${pg.kapasitas_ton_bln} ton/bln</div>`,
+         <div class="tt-row"><span>Kecamatan:</span> ${pg.kecamatan}</div>`,
         { direction: 'top', className: 'custom-map-tooltip' }
       );
 
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
+        if (this.isPickingCoord) {
+          if (this.callbacks.onMapClick) this.callbacks.onMapClick(e.latlng.lat, e.latlng.lng);
+          return;
+        }
         if (this.callbacks.onSelectPengepul) this.callbacks.onSelectPengepul(pg);
       });
 
       this.layers.pengepul.addLayer(marker);
     });
+  }
+
+  setPickMode(active) {
+    this.isPickingCoord = Boolean(active);
+  }
+
+  setPickPreview(lat, lng) {
+    const L = window.L;
+    this.clearPickPreview();
+    this.pickPreviewMarker = L.circleMarker([lat, lng], {
+      pane: 'panePoints',
+      radius: 8,
+      color: '#1e293b',
+      weight: 2.5,
+      fillColor: '#f59e0b',
+      fillOpacity: 0.95,
+    }).addTo(this.map);
+  }
+
+  clearPickPreview() {
+    if (this.pickPreviewMarker && this.map) {
+      this.map.removeLayer(this.pickPreviewMarker);
+      this.pickPreviewMarker = null;
+    }
   }
 
   flyToKecamatan(namaKecamatan) {

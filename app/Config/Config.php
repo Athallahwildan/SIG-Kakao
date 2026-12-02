@@ -19,8 +19,8 @@ class Config
      * Kredensial Supabase (opsional — dapat juga diisi lewat modal "Supabase & Data" di UI).
      * Jika kosong, aplikasi otomatis berjalan pada Mode Fallback Lokal di sisi server PHP.
      */
-    public const SUPABASE_URL = 'https://vdrzrhzmcpiosocxnrfv.supabase.co/rest/v1/';      // Contoh: 'https://xxxxxxxxxxxx.supabase.co'
-    public const SUPABASE_ANON_KEY = ''; // Contoh: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+    public const SUPABASE_URL = 'https://vdrzrhzmcpiosocxnrfv.supabase.co';
+    public const SUPABASE_ANON_KEY = 'sb_publishable_UsMWgz1-IjjPAEalCEy7xA_432cPPMf';
 
     public const TABLE_PENGEPUL = 'pengepul';
     public const TABLE_CURAH_HUJAN = 'curah_hujan';
