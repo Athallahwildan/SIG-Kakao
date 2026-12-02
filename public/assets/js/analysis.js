@@ -222,7 +222,15 @@ export function analyzeKebunAccessibility(kebunGeoJSON, pengepulRecords, bufferI
 
   kebunGeoJSON.features.forEach((feat, idx) => {
     const p = feat.properties || {};
-    const coords = feat.geometry?.coordinates;
+    const geomType = feat.geometry?.type;
+    let coords = null;
+    if (geomType === 'Point') {
+      coords = feat.geometry?.coordinates;
+    } else if (Number.isFinite(Number(p.centroid_lng)) && Number.isFinite(Number(p.centroid_lat))) {
+      coords = [Number(p.centroid_lng), Number(p.centroid_lat)];
+    } else if (feat.geometry) {
+      coords = turf.centroid(feat)?.geometry?.coordinates;
+    }
     if (!coords || coords.length < 2) return;
 
     const kebunPt = turf.point(coords, p);
@@ -255,6 +263,7 @@ export function analyzeKebunAccessibility(kebunGeoJSON, pengepulRecords, bufferI
       kondisi_jalan: p.kondisi_jalan || 'Sedang',
       lat: coords[1],
       lng: coords[0],
+      geometry: feat.geometry || null,
       nearestPengepul: nearest.properties,
       straightKm: Number(straightKm.toFixed(2)),
       estRoadKm: Number(estRoadKm.toFixed(2)),

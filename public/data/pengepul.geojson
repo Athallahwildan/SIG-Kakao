@@ -1,13 +1,18 @@
 {
-  "type": "FeatureCollection",
-  "name": "pengepul",
-  "_slot": {
-    "status": "kosong",
-    "deskripsi": "Slot titik pengepul dan koperasi kakao hasil ekspor QGIS (EPSG:4326). Dipakai otomatis jika Supabase belum dihubungkan.",
-    "geometri": "Point",
-    "crs": "EPSG:4326",
-    "atribut_wajib": ["nama", "kecamatan"],
-    "atribut_opsional": ["id", "jenis", "alamat", "kapasitas_ton_bln", "harga_per_kg", "kontak"]
-  },
-  "features": []
+"type": "FeatureCollection",
+"name": "Titik_Pengepul",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"xy_coordinate_resolution": 1e-06,
+"features": [
+{"type":"Feature","properties":{"id":null,"Name":"PT.Surya Kecana Kakao Makmur","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.4970726,"Longtitude":105.2493463},"geometry":{"type":"Point","coordinates":[105.249346,-5.497073]}},
+{"type":"Feature","properties":{"id":null,"Name":"Agen Kakao Ohim","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.5254951,"Longtitude":105.0260856},"geometry":{"type":"Point","coordinates":[105.026086,-5.525495]}},
+{"type":"Feature","properties":{"id":null,"Name":"Agen Kakao Usup","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.5248827,"Longtitude":105.0267625},"geometry":{"type":"Point","coordinates":[105.026763,-5.524883]}},
+{"type":"Feature","properties":{"id":null,"Name":"GUDANG KAKAO/COKLAT PAK.USIN","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.6146421,"Longtitude":105.072638},"geometry":{"type":"Point","coordinates":[105.072638,-5.614642]}},
+{"type":"Feature","properties":{"id":null,"Name":"Wandi kakao","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.5590222,"Longtitude":105.0716875},"geometry":{"type":"Point","coordinates":[105.071687,-5.559022]}},
+{"type":"Feature","properties":{"id":null,"Name":"Jual beli kakao/coklat","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.5208091,"Longtitude":105.0063216},"geometry":{"type":"Point","coordinates":[105.006322,-5.520809]}},
+{"type":"Feature","properties":{"id":null,"Name":"Gudang coklat yani","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.4969362,"Longtitude":104.9596003},"geometry":{"type":"Point","coordinates":[104.9596,-5.496936]}},
+{"type":"Feature","properties":{"id":null,"Name":"Gudang coklat iwan","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.4953268,"Longtitude":105.0143145},"geometry":{"type":"Point","coordinates":[105.014314,-5.495327]}},
+{"type":"Feature","properties":{"id":null,"Name":"Pembibitan kakao pak surono","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.5617783,"Longtitude":105.0552952},"geometry":{"type":"Point","coordinates":[105.055295,-5.561778]}},
+{"type":"Feature","properties":{"id":null,"Name":"Coklat/kakao","description":null,"timestamp":null,"begin":null,"end":null,"altitudeMode":null,"tessellate":-1,"extrude":0,"visibility":-1,"drawOrder":null,"icon":null,"Latitude":-5.1962375,"Longtitude":105.0865469},"geometry":{"type":"Point","coordinates":[105.086547,-5.196237]}}
+]
 }

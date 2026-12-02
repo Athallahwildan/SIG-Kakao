@@ -27,6 +27,11 @@ class PengepulModel
         return Config::storageDir() . DIRECTORY_SEPARATOR . 'local_pengepul.json';
     }
 
+    private function localStateFile(): string
+    {
+        return Config::storageDir() . DIRECTORY_SEPARATOR . 'local_pengepul_state.json';
+    }
+
     /**
      * @return array{records: array<int, array<string, mixed>>, source: string}
      */
@@ -53,12 +58,18 @@ class PengepulModel
         if (is_file($geoPath)) {
             $gj = json_decode((string) file_get_contents($geoPath), true);
             if (is_array($gj) && ($gj['type'] ?? '') === 'FeatureCollection' && !empty($gj['features'])) {
+                $kecFeatures = WilayahModel::loadKecamatanFeatures();
                 $baseRecords = [];
                 foreach ($gj['features'] as $i => $feat) {
                     $coords = $feat['geometry']['coordinates'] ?? [0, 0];
                     $props = $feat['properties'] ?? [];
-                    $props['lng'] = $coords[0] ?? 0;
-                    $props['lat'] = $coords[1] ?? 0;
+                    $lng = (float) ($coords[0] ?? $props['Longtitude'] ?? $props['lng'] ?? 0);
+                    $lat = (float) ($coords[1] ?? $props['Latitude'] ?? $props['lat'] ?? 0);
+                    $props['lng'] = $lng;
+                    $props['lat'] = $lat;
+                    if (empty($props['kecamatan']) && empty($props['nama_kecamatan'])) {
+                        $props['kecamatan'] = WilayahModel::findKecamatanByPoint($lng, $lat, $kecFeatures, 'Pesawaran');
+                    }
                     $baseRecords[] = $this->normalizeRow($props, $i, false);
                 }
                 $source = 'geojson';
@@ -71,14 +82,31 @@ class PengepulModel
             $baseRecords[] = $this->normalizeRow($row, count($baseRecords) + $idx, true);
         }
 
-        return ['records' => $baseRecords, 'source' => $source];
+        // Terapkan perubahan & penghapusan lokal (untuk mode non-Supabase)
+        $state = $this->readLocalState();
+        $deletedSet = array_flip($state['deleted']);
+        $updatedMap = $state['updated'];
+
+        $finalRecords = [];
+        foreach ($baseRecords as $rec) {
+            $id = (string) $rec['id'];
+            if (isset($deletedSet[$id])) {
+                continue;
+            }
+            if (isset($updatedMap[$id]) && is_array($updatedMap[$id])) {
+                $rec = $this->normalizeRow(array_merge($rec, $updatedMap[$id], ['id' => $id]), 0, true);
+            }
+            $finalRecords[] = $rec;
+        }
+
+        return ['records' => $finalRecords, 'source' => $source];
     }
 
     /**
      * @param array<string, mixed> $payload
-     * @return array{record: array<string, mixed>, persistedTo: string}
+     * @return array<string, mixed>
      */
-    public function create(array $payload): array
+    private function validateAndSanitize(array $payload): array
     {
         $nama = trim((string) ($payload['nama'] ?? ''));
         $lat = isset($payload['lat']) ? (float) $payload['lat'] : NAN;
@@ -91,7 +119,7 @@ class PengepulModel
             throw new \InvalidArgumentException('Koordinat lintang/bujur tidak valid.');
         }
 
-        $clean = [
+        return [
             'nama' => $nama,
             'jenis' => trim((string) ($payload['jenis'] ?? 'Koperasi')) ?: 'Koperasi',
             'kecamatan' => trim((string) ($payload['kecamatan'] ?? 'Gedong Tataan')) ?: 'Gedong Tataan',
@@ -102,10 +130,19 @@ class PengepulModel
             'lat' => $lat,
             'lng' => $lng,
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array{record: array<string, mixed>, persistedTo: string}
+     */
+    public function create(array $payload): array
+    {
+        $clean = $this->validateAndSanitize($payload);
 
         if ($this->supabase->isConfigured()) {
             $sbBody = $clean;
-            $sbBody['geom'] = sprintf('SRID=4326;POINT(%F %F)', $lng, $lat);
+            $sbBody['geom'] = sprintf('SRID=4326;POINT(%F %F)', $clean['lng'], $clean['lat']);
             $res = $this->supabase->insert(Config::TABLE_PENGEPUL, [$sbBody]);
             if ($res['ok'] && is_array($res['data']) && !empty($res['data'][0])) {
                 return [
@@ -130,12 +167,132 @@ class PengepulModel
         ];
     }
 
+    /**
+     * Memperbarui data titik pengepul berdasarkan ID
+     *
+     * @param array<string, mixed> $payload
+     * @return array{record: array<string, mixed>, persistedTo: string}
+     */
+    public function update(string $id, array $payload): array
+    {
+        $id = trim($id);
+        if ($id === '') {
+            throw new \InvalidArgumentException('ID pengepul wajib disertakan untuk pembaruan.');
+        }
+
+        $clean = $this->validateAndSanitize($payload);
+
+        if ($this->supabase->isConfigured() && ctype_digit($id)) {
+            $sbBody = $clean;
+            $sbBody['geom'] = sprintf('SRID=4326;POINT(%F %F)', $clean['lng'], $clean['lat']);
+            $res = $this->supabase->update(Config::TABLE_PENGEPUL, 'id=eq.' . $id, $sbBody);
+            if ($res['ok'] && is_array($res['data']) && !empty($res['data'][0])) {
+                return [
+                    'record' => $this->normalizeRow($res['data'][0], 0, true),
+                    'persistedTo' => 'supabase',
+                ];
+            }
+            if (!$res['ok']) {
+                throw new \RuntimeException('Gagal memperbarui data di Supabase: ' . ($res['error'] ?? 'HTTP ' . $res['status']));
+            }
+        }
+
+        // Mode fallback lokal: cek apakah ada di local_pengepul.json
+        $local = $this->readLocalStore();
+        $foundInLocal = false;
+        foreach ($local as $idx => $row) {
+            if ((string) ($row['id'] ?? '') === $id) {
+                $local[$idx] = $this->normalizeRow(array_merge($clean, ['id' => $id]), $idx, true);
+                $foundInLocal = true;
+                break;
+            }
+        }
+        if ($foundInLocal) {
+            file_put_contents($this->localStoreFile(), json_encode($local, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        } else {
+            // Simpan override untuk data simulasi/GeoJSON awal
+            $state = $this->readLocalState();
+            $state['updated'][$id] = array_merge($clean, ['id' => $id]);
+            $this->writeLocalState($state);
+        }
+
+        return [
+            'record' => $this->normalizeRow(array_merge($clean, ['id' => $id]), 0, true),
+            'persistedTo' => 'local',
+        ];
+    }
+
+    /**
+     * Menghapus titik pengepul berdasarkan ID
+     *
+     * @return array{id: string, persistedTo: string}
+     */
+    public function delete(string $id): array
+    {
+        $id = trim($id);
+        if ($id === '') {
+            throw new \InvalidArgumentException('ID pengepul wajib disertakan untuk penghapusan.');
+        }
+
+        if ($this->supabase->isConfigured() && ctype_digit($id)) {
+            $res = $this->supabase->delete(Config::TABLE_PENGEPUL, 'id=eq.' . $id);
+            if ($res['ok']) {
+                return ['id' => $id, 'persistedTo' => 'supabase'];
+            }
+            throw new \RuntimeException('Gagal menghapus data di Supabase: ' . ($res['error'] ?? 'HTTP ' . $res['status']));
+        }
+
+        // Mode fallback lokal
+        $local = $this->readLocalStore();
+        $filtered = array_values(array_filter($local, fn($row) => (string) ($row['id'] ?? '') !== $id));
+        if (count($filtered) !== count($local)) {
+            file_put_contents($this->localStoreFile(), json_encode($filtered, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        }
+
+        $state = $this->readLocalState();
+        if (!in_array($id, $state['deleted'], true)) {
+            $state['deleted'][] = $id;
+        }
+        unset($state['updated'][$id]);
+        $this->writeLocalState($state);
+
+        return ['id' => $id, 'persistedTo' => 'local'];
+    }
+
     public function resetLocal(): void
     {
-        $file = $this->localStoreFile();
-        if (is_file($file)) {
-            @unlink($file);
+        foreach ([$this->localStoreFile(), $this->localStateFile()] as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
         }
+    }
+
+    /**
+     * @return array{updated: array<string, array<string, mixed>>, deleted: array<int, string>}
+     */
+    private function readLocalState(): array
+    {
+        $file = $this->localStateFile();
+        if (!is_file($file)) {
+            return ['updated' => [], 'deleted' => []];
+        }
+        $decoded = json_decode((string) file_get_contents($file), true);
+        if (!is_array($decoded)) {
+            return ['updated' => [], 'deleted' => []];
+        }
+        return [
+            'updated' => is_array($decoded['updated'] ?? null) ? $decoded['updated'] : [],
+            'deleted' => is_array($decoded['deleted'] ?? null) ? array_values($decoded['deleted']) : [],
+        ];
+    }
+
+    /**
+     * @param array{updated: array<string, array<string, mixed>>, deleted: array<int, string>} $state
+     */
+    private function writeLocalState(array $state): void
+    {
+        file_put_contents($this->localStateFile(), json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
     }
 
     /**
@@ -157,17 +314,20 @@ class PengepulModel
      */
     private function normalizeRow(array $row, int $idx, bool $isUserAdded): array
     {
+        $rawId = $row['id'] ?? null;
+        $id = ($rawId !== null && trim((string) $rawId) !== '') ? (string) $rawId : ('PG-' . ($idx + 1));
+
         return [
-            'id' => (string) ($row['id'] ?? ('PG-' . ($idx + 1))),
-            'nama' => (string) ($row['nama'] ?? $row['nama_pengepul'] ?? 'Pengepul Kakao'),
+            'id' => $id,
+            'nama' => (string) ($row['nama'] ?? $row['nama_pengepul'] ?? $row['Name'] ?? $row['name'] ?? 'Pengepul Kakao'),
             'jenis' => (string) ($row['jenis'] ?? 'Pengepul Besar'),
             'kecamatan' => (string) ($row['kecamatan'] ?? $row['nama_kecamatan'] ?? 'Gedong Tataan'),
-            'alamat' => (string) ($row['alamat'] ?? '-'),
+            'alamat' => (string) ($row['alamat'] ?? $row['description'] ?? '-'),
             'kapasitas_ton_bln' => (float) ($row['kapasitas_ton_bln'] ?? $row['kapasitas'] ?? 25),
             'harga_per_kg' => (int) ($row['harga_per_kg'] ?? 51000),
             'kontak' => (string) ($row['kontak'] ?? '-'),
-            'lat' => (float) ($row['lat'] ?? $row['latitude'] ?? 0),
-            'lng' => (float) ($row['lng'] ?? $row['longitude'] ?? $row['lon'] ?? 0),
+            'lat' => (float) ($row['lat'] ?? $row['latitude'] ?? $row['Latitude'] ?? 0),
+            'lng' => (float) ($row['lng'] ?? $row['longitude'] ?? $row['Longtitude'] ?? $row['lon'] ?? 0),
             'isUserAdded' => $isUserAdded || !empty($row['isUserAdded']),
         ];
     }

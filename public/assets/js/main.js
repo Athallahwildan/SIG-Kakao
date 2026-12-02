@@ -7,6 +7,9 @@ import {
 } from './config.js';
 import {
   fetchBootstrapData,
+  createPengepul,
+  updatePengepul,
+  deletePengepul,
   upsertCurahHujanRows,
   resetDemoDataOnServer,
 } from './apiClient.js';
@@ -46,6 +49,7 @@ const state = {
   buffers: null,
   dssPriorities: null,
   selectedKecamatan: null,
+  isPickingPengepulCoord: false,
 };
 
 let mapRenderer = null;
@@ -63,6 +67,13 @@ async function bootstrap() {
     onSelectKecamatan: (nama) => handleSelectKecamatan(nama),
     onSelectKebun: (kebun) => handleSelectKebun(kebun),
     onSelectPengepul: (pg) => handleSelectPengepul(pg),
+    onMapClick: (lat, lng) => {
+      if (!state.isPickingPengepulCoord) return;
+      document.getElementById('inpPgLat').value = lat.toFixed(5);
+      document.getElementById('inpPgLng').value = lng.toFixed(5);
+      setPickCoordMode(false);
+      showToast(`Koordinat dipilih: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+    },
   });
 
   chartManager = new RainfallChartManager('rainfallChart');
@@ -113,6 +124,7 @@ async function loadAllData() {
 function initSelectOptions() {
   const chartSel = document.getElementById('selChartKecamatan');
   const demoSel = document.getElementById('inpNewKecamatan');
+  const pgKecSel = document.getElementById('inpPgKecamatan');
 
   KECAMATAN_LIST.forEach((k) => {
     const opt1 = document.createElement('option');
@@ -124,6 +136,13 @@ function initSelectOptions() {
     opt2.value = k.nama;
     opt2.textContent = `Kec. ${k.nama}`;
     demoSel.appendChild(opt2);
+
+    if (pgKecSel) {
+      const opt3 = document.createElement('option');
+      opt3.value = k.nama;
+      opt3.textContent = `Kec. ${k.nama}`;
+      pgKecSel.appendChild(opt3);
+    }
   });
 }
 
@@ -426,7 +445,78 @@ function handleSelectPengepul(pg) {
       <div class="insp-stat"><span>Sentra Terdekat</span><strong>${served.length} kebun</strong></div>
       <div class="insp-stat"><span>Koordinat</span><strong>${pg.lat.toFixed(3)}, ${pg.lng.toFixed(3)}</strong></div>
     </div>
+    <div class="insp-actions">
+      <button type="button" id="btnEditSelectedPengepul" class="btn-secondary">Ubah Data</button>
+      <button type="button" id="btnDeleteSelectedPengepul" class="btn-danger-ghost">Hapus</button>
+    </div>
   `;
+
+  document.getElementById('btnEditSelectedPengepul')?.addEventListener('click', () => {
+    startEditPengepul(pg);
+  });
+
+  document.getElementById('btnDeleteSelectedPengepul')?.addEventListener('click', async () => {
+    if (!window.confirm(`Hapus titik pengepul "${pg.nama}"?`)) return;
+    try {
+      const res = await deletePengepul(pg.id);
+      state.pengepulRecords = state.pengepulRecords.filter((item) => String(item.id) !== String(pg.id));
+      if (document.getElementById('inpPgId')?.value === String(pg.id)) {
+        resetPengepulForm();
+      }
+      recomputeAndRender();
+      renderDefaultInspector();
+      showToast(
+        `Pengepul "${pg.nama}" dihapus (${res.persistedTo === 'supabase' ? 'Supabase' : 'PHP Lokal'}).`
+      );
+    } catch (err) {
+      showToast(err?.message || 'Gagal menghapus titik pengepul.', 'error');
+    }
+  });
+}
+
+function setPickCoordMode(active) {
+  state.isPickingPengepulCoord = active;
+  const btn = document.getElementById('btnPickPgCoord');
+  const mapEl = document.getElementById('map');
+  if (btn) {
+    btn.textContent = active ? 'Klik Lokasi di Peta... (Batal)' : 'Pilih Koordinat di Peta';
+  }
+  if (mapEl) {
+    mapEl.style.cursor = active ? 'crosshair' : '';
+  }
+}
+
+function startEditPengepul(pg) {
+  switchTab('tabDemo');
+  document.getElementById('inpPgId').value = String(pg.id);
+  document.getElementById('inpPgNama').value = pg.nama || '';
+  document.getElementById('inpPgJenis').value = pg.jenis || 'Koperasi';
+  document.getElementById('inpPgKecamatan').value = pg.kecamatan || KECAMATAN_LIST[0].nama;
+  document.getElementById('inpPgAlamat').value = pg.alamat || '';
+  document.getElementById('inpPgKapasitas').value = pg.kapasitas_ton_bln ?? 25;
+  document.getElementById('inpPgHarga').value = pg.harga_per_kg ?? 51500;
+  document.getElementById('inpPgKontak').value = pg.kontak || '';
+  document.getElementById('inpPgLat').value = Number(pg.lat).toFixed(5);
+  document.getElementById('inpPgLng').value = Number(pg.lng).toFixed(5);
+
+  document.getElementById('pgFormModeBadge').textContent = 'Mode Ubah';
+  document.getElementById('btnSubmitPengepul').textContent = 'Simpan Perubahan';
+  document.getElementById('btnCancelEditPengepul').classList.remove('hidden');
+  document.getElementById('inpPgNama').focus();
+}
+
+function resetPengepulForm() {
+  const form = document.getElementById('formPengepul');
+  if (form) form.reset();
+  document.getElementById('inpPgId').value = '';
+  document.getElementById('inpPgKapasitas').value = '25';
+  document.getElementById('inpPgHarga').value = '51500';
+  document.getElementById('inpPgLat').value = '-5.4015';
+  document.getElementById('inpPgLng').value = '105.0842';
+  document.getElementById('pgFormModeBadge').textContent = 'Tambah Baru';
+  document.getElementById('btnSubmitPengepul').textContent = 'Tambah Pengepul';
+  document.getElementById('btnCancelEditPengepul').classList.add('hidden');
+  setPickCoordMode(false);
 }
 
 function setActiveProduct(code) {
@@ -589,6 +679,62 @@ function bindEvents() {
     btn.addEventListener('click', () => {
       document.getElementById('inpNewRain').value = btn.getAttribute('data-rain');
     });
+  });
+
+  // CRUD Titik Pengepul: Tambah & Ubah -> dikirim ke PHP ApiController -> Supabase / Storage Lokal
+  document.getElementById('btnPickPgCoord')?.addEventListener('click', () => {
+    setPickCoordMode(!state.isPickingPengepulCoord);
+    if (state.isPickingPengepulCoord) {
+      showToast('Klik titik lokasi pengepul pada peta.');
+    }
+  });
+
+  document.getElementById('btnCancelEditPengepul')?.addEventListener('click', () => {
+    resetPengepulForm();
+  });
+
+  document.getElementById('formPengepul')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('inpPgId').value.trim();
+    const payload = {
+      id,
+      nama: document.getElementById('inpPgNama').value.trim(),
+      jenis: document.getElementById('inpPgJenis').value,
+      kecamatan: document.getElementById('inpPgKecamatan').value,
+      alamat: document.getElementById('inpPgAlamat').value.trim() || 'Kabupaten Pesawaran',
+      kapasitas_ton_bln: Number(document.getElementById('inpPgKapasitas').value),
+      harga_per_kg: Number(document.getElementById('inpPgHarga').value),
+      kontak: document.getElementById('inpPgKontak').value.trim() || '-',
+      lat: Number(document.getElementById('inpPgLat').value),
+      lng: Number(document.getElementById('inpPgLng').value),
+    };
+
+    try {
+      if (id) {
+        const res = await updatePengepul(payload);
+        const idx = state.pengepulRecords.findIndex((item) => String(item.id) === String(id));
+        if (idx >= 0) {
+          state.pengepulRecords[idx] = res.record;
+        }
+        recomputeAndRender();
+        handleSelectPengepul(res.record);
+        resetPengepulForm();
+        showToast(
+          `Pengepul "${res.record.nama}" diperbarui (${res.persistedTo === 'supabase' ? 'Supabase' : 'PHP Lokal'}).`
+        );
+      } else {
+        const res = await createPengepul(payload);
+        state.pengepulRecords.push(res.record);
+        recomputeAndRender();
+        handleSelectPengepul(res.record);
+        resetPengepulForm();
+        showToast(
+          `Pengepul "${res.record.nama}" ditambahkan (${res.persistedTo === 'supabase' ? 'Supabase' : 'PHP Lokal'}).`
+        );
+      }
+    } catch (err) {
+      showToast(err?.message || 'Gagal menyimpan data pengepul.', 'error');
+    }
   });
 
   // Live Demo: Input 1 Periode Baru -> dikirim ke PHP ApiController -> Supabase / Storage Lokal

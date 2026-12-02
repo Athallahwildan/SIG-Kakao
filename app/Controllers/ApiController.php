@@ -83,6 +83,54 @@ class ApiController extends Controller
     }
 
     /**
+     * PUT /api/pengepul & POST /api/pengepul/update
+     * Memperbarui data titik pengepul di Supabase PostGIS atau storage lokal PHP
+     */
+    public function updatePengepul(): void
+    {
+        try {
+            $payload = $this->inputJson();
+            $id = (string) ($payload['id'] ?? $_GET['id'] ?? '');
+            $model = new PengepulModel();
+            $result = $model->update($id, $payload);
+
+            $this->json([
+                'ok' => true,
+                'record' => $result['record'],
+                'persistedTo' => $result['persistedTo'],
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'Gagal memperbarui titik pengepul: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * DELETE /api/pengepul & POST /api/pengepul/delete
+     * Menghapus titik pengepul dari Supabase PostGIS atau storage lokal PHP
+     */
+    public function deletePengepul(): void
+    {
+        try {
+            $payload = $this->inputJson();
+            $id = (string) ($payload['id'] ?? $_GET['id'] ?? '');
+            $model = new PengepulModel();
+            $result = $model->delete($id);
+
+            $this->json([
+                'ok' => true,
+                'id' => $result['id'],
+                'persistedTo' => $result['persistedTo'],
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'Gagal menghapus titik pengepul: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * POST /api/curah-hujan & POST /api/curah-hujan/csv
      * Menerima JSON `rows` (dari Demo Input 1 Periode) atau unggahan file CSV CHIRPS,
      * lalu melakukan upsert ke Supabase (`curah_hujan`) / storage fallback lokal PHP.

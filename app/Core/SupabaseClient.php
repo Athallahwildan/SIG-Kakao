@@ -145,6 +145,41 @@ class SupabaseClient
     }
 
     /**
+     * UPDATE baris di tabel Supabase berdasarkan filter query PostgREST (mis. id=eq.1)
+     *
+     * @param array<string, mixed> $data
+     * @return array{ok: bool, status: int, data: mixed, error: ?string}
+     */
+    public function update(string $table, string $filterQuery, array $data): array
+    {
+        if (!$this->isConfigured()) {
+            return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'Supabase belum dikonfigurasi'];
+        }
+
+        $endpoint = $this->url . '/rest/v1/' . rawurlencode($table) . '?' . $filterQuery;
+        return $this->request('PATCH', $endpoint, $data, [
+            'Prefer: return=representation',
+        ]);
+    }
+
+    /**
+     * DELETE baris di tabel Supabase berdasarkan filter query PostgREST (mis. id=eq.1)
+     *
+     * @return array{ok: bool, status: int, data: mixed, error: ?string}
+     */
+    public function delete(string $table, string $filterQuery): array
+    {
+        if (!$this->isConfigured()) {
+            return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'Supabase belum dikonfigurasi'];
+        }
+
+        $endpoint = $this->url . '/rest/v1/' . rawurlencode($table) . '?' . $filterQuery;
+        return $this->request('DELETE', $endpoint, null, [
+            'Prefer: return=representation',
+        ]);
+    }
+
+    /**
      * Eksekusi HTTP request ke PostgREST Supabase
      *
      * @param mixed $body

@@ -84,6 +84,12 @@ export class MapRenderer {
         this.callbacks.onMouseMove(e.latlng.lat, e.latlng.lng);
       }
     });
+
+    this.map.on('click', (e) => {
+      if (this.callbacks.onMapClick) {
+        this.callbacks.onMapClick(e.latlng.lat, e.latlng.lng);
+      }
+    });
   }
 
   _addNorthArrowControl() {
@@ -386,17 +392,31 @@ export class MapRenderer {
       const isBlankspot = !item.inBufferOuter;
       const fillColor = activeProduct === 'P4' ? (isBlankspot ? '#dc2626' : '#16a34a') : '#2e7d32';
       const radius = activeProduct === 'P4' && isBlankspot ? 7.5 : 6;
+      const isPolygon = item.geometry?.type === 'Polygon' || item.geometry?.type === 'MultiPolygon';
 
-      const marker = L.circleMarker([item.lat, item.lng], {
-        pane: 'panePoints',
-        radius,
-        color: '#ffffff',
-        weight: 2,
-        fillColor,
-        fillOpacity: 0.95,
-      });
+      const layer = isPolygon
+        ? L.geoJSON(
+            { type: 'Feature', properties: {}, geometry: item.geometry },
+            {
+              pane: 'panePoints',
+              style: {
+                color: '#14532d',
+                weight: 1.6,
+                fillColor,
+                fillOpacity: 0.72,
+              },
+            }
+          )
+        : L.circleMarker([item.lat, item.lng], {
+            pane: 'panePoints',
+            radius,
+            color: '#ffffff',
+            weight: 2,
+            fillColor,
+            fillOpacity: 0.95,
+          });
 
-      marker.bindTooltip(
+      layer.bindTooltip(
         `<div class="tt-title">${item.nama}</div>
          <div class="tt-row"><span>Kecamatan:</span> ${item.kecamatan}</div>
          <div class="tt-row"><span>Pengepul Terdekat:</span> <strong>${item.nearestPengepul?.nama || '-'}</strong></div>
@@ -404,12 +424,12 @@ export class MapRenderer {
         { direction: 'top', className: 'custom-map-tooltip' }
       );
 
-      marker.on('click', (e) => {
+      layer.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         if (this.callbacks.onSelectKebun) this.callbacks.onSelectKebun(item);
       });
 
-      this.layers.kebun.addLayer(marker);
+      this.layers.kebun.addLayer(layer);
     });
   }
 

@@ -46,6 +46,10 @@ $router->get('/', [MapController::class, 'index']);
 // REST API JSON (Model <-> Supabase PostGIS / Fallback Server)
 $router->get('/api/bootstrap', [ApiController::class, 'bootstrap']);
 $router->post('/api/pengepul', [ApiController::class, 'storePengepul']);
+$router->put('/api/pengepul', [ApiController::class, 'updatePengepul']);
+$router->delete('/api/pengepul', [ApiController::class, 'deletePengepul']);
+$router->post('/api/pengepul/update', [ApiController::class, 'updatePengepul']);
+$router->post('/api/pengepul/delete', [ApiController::class, 'deletePengepul']);
 $router->post('/api/curah-hujan', [ApiController::class, 'upsertRainfall']);
 $router->post('/api/curah-hujan/csv', [ApiController::class, 'upsertRainfall']);
 $router->get('/api/curah-hujan/template', [ApiController::class, 'downloadCsvTemplate']);

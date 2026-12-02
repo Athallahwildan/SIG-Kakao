@@ -33,6 +33,24 @@ export async function createPengepul(payload) {
   return parseJsonResponse(resp);
 }
 
+export async function updatePengepul(payload) {
+  const resp = await fetch(apiUrl('/api/pengepul/update'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse(resp);
+}
+
+export async function deletePengepul(id) {
+  const resp = await fetch(apiUrl('/api/pengepul/delete'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id }),
+  });
+  return parseJsonResponse(resp);
+}
+
 export async function upsertCurahHujanRows(rows) {
   const resp = await fetch(apiUrl('/api/curah-hujan'), {
     method: 'POST',

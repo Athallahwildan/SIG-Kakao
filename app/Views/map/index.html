@@ -199,8 +199,86 @@
           </div>
         </section>
 
-        <!-- TAB 3: DEMO LIVE INPUT 1 PERIODE DATA BARU -->
+        <!-- TAB 3: DEMO LIVE INPUT 1 PERIODE DATA BARU & CRUD PENGEPUL -->
         <section id="tabDemo" class="tab-panel" role="tabpanel">
+          <div class="panel-section">
+            <div class="section-head-row">
+              <h2 class="section-heading">Kelola Titik Pengepul</h2>
+              <span id="pgFormModeBadge" class="mini-badge">Tambah Baru</span>
+            </div>
+            <p class="helper-text">
+              Tambah, ubah, atau hapus titik pengepul/koperasi langsung dari web. Klik titik pengepul di peta untuk Edit atau Hapus.
+            </p>
+            <form id="formPengepul" class="compact-form">
+              <input type="hidden" id="inpPgId" value="" />
+
+              <div class="field-group">
+                <label for="inpPgNama">Nama Pengepul / Koperasi</label>
+                <input type="text" id="inpPgNama" class="form-control" placeholder="Mis. Koperasi Tani Kakao Makmur" required />
+              </div>
+
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="inpPgJenis">Jenis</label>
+                  <select id="inpPgJenis" class="form-control">
+                    <option value="Koperasi">Koperasi</option>
+                    <option value="Pengepul Besar">Pengepul Besar</option>
+                    <option value="Pedagang Pengumpul">Pedagang Pengumpul</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="inpPgKecamatan">Kecamatan</label>
+                  <select id="inpPgKecamatan" class="form-control"></select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="inpPgAlamat">Alamat / Desa</label>
+                <input type="text" id="inpPgAlamat" class="form-control" placeholder="Desa / Pekon, Kab. Pesawaran" />
+              </div>
+
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="inpPgKapasitas">Kapasitas (ton/bln)</label>
+                  <input type="number" id="inpPgKapasitas" class="form-control mono" value="25" min="1" step="0.5" required />
+                </div>
+                <div class="field-group">
+                  <label for="inpPgHarga">Harga (Rp/kg)</label>
+                  <input type="number" id="inpPgHarga" class="form-control mono" value="51500" min="1000" step="500" required />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="inpPgKontak">Kontak / WhatsApp</label>
+                <input type="text" id="inpPgKontak" class="form-control" placeholder="0812-xxxx-xxxx" />
+              </div>
+
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="inpPgLat">Lintang (Lat)</label>
+                  <input type="number" id="inpPgLat" class="form-control mono" value="-5.4015" step="0.0001" required />
+                </div>
+                <div class="field-group">
+                  <label for="inpPgLng">Bujur (Lng)</label>
+                  <input type="number" id="inpPgLng" class="form-control mono" value="105.0842" step="0.0001" required />
+                </div>
+              </div>
+
+              <button type="button" id="btnPickPgCoord" class="btn-secondary full-width">
+                Pilih Koordinat di Peta
+              </button>
+
+              <div class="form-actions-row">
+                <button type="submit" id="btnSubmitPengepul" class="btn-primary full-width">
+                  Tambah Pengepul
+                </button>
+                <button type="button" id="btnCancelEditPengepul" class="btn-secondary hidden">
+                  Batal
+                </button>
+              </div>
+            </form>
+          </div>
+
           <div class="panel-section">
             <h2 class="section-heading">Demo Input 1 Periode Baru</h2>
             <p class="helper-text">

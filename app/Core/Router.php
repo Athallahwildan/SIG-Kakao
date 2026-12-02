@@ -14,6 +14,9 @@ class Router
     private array $routes = [
         'GET' => [],
         'POST' => [],
+        'PUT' => [],
+        'PATCH' => [],
+        'DELETE' => [],
     ];
 
     public function get(string $path, array $handler): void
@@ -24,6 +27,16 @@ class Router
     public function post(string $path, array $handler): void
     {
         $this->routes['POST'][$this->normalizePath($path)] = $handler;
+    }
+
+    public function put(string $path, array $handler): void
+    {
+        $this->routes['PUT'][$this->normalizePath($path)] = $handler;
+    }
+
+    public function delete(string $path, array $handler): void
+    {
+        $this->routes['DELETE'][$this->normalizePath($path)] = $handler;
     }
 
     public function dispatch(string $method, string $requestUri, string $basePath = ''): void

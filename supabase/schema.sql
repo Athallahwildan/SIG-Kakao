@@ -32,12 +32,26 @@ CREATE INDEX IF NOT EXISTS idx_pengepul_geom
 CREATE INDEX IF NOT EXISTS idx_pengepul_kecamatan
   ON public.pengepul (kecamatan);
 
--- Trigger otomatis mengisi kolom PostGIS `geom` dari (lng, lat) saat INSERT/UPDATE
+-- Trigger otomatis sinkronisasi 2 arah antara (lng, lat) dan kolom PostGIS `geom` saat INSERT/UPDATE
+-- (Mendukung input dari form WebGIS via lat/lng maupun edit geometri langsung di QGIS via geom)
 CREATE OR REPLACE FUNCTION public.sync_pengepul_geom()
 RETURNS TRIGGER AS $$
 BEGIN
-  IF NEW.lat IS NOT NULL AND NEW.lng IS NOT NULL THEN
-    NEW.geom := ST_SetSRID(ST_MakePoint(NEW.lng, NEW.lat), 4326)::geography;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.geom IS NOT NULL AND (NEW.lat IS NULL OR NEW.lng IS NULL) THEN
+      NEW.lng := ST_X(NEW.geom::geometry);
+      NEW.lat := ST_Y(NEW.geom::geometry);
+    ELSIF NEW.lat IS NOT NULL AND NEW.lng IS NOT NULL THEN
+      NEW.geom := ST_SetSRID(ST_MakePoint(NEW.lng, NEW.lat), 4326)::geography;
+    END IF;
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF NEW.geom IS DISTINCT FROM OLD.geom AND NEW.geom IS NOT NULL THEN
+      NEW.lng := ST_X(NEW.geom::geometry);
+      NEW.lat := ST_Y(NEW.geom::geometry);
+    ELSIF (NEW.lat IS DISTINCT FROM OLD.lat OR NEW.lng IS DISTINCT FROM OLD.lng)
+          AND NEW.lat IS NOT NULL AND NEW.lng IS NOT NULL THEN
+      NEW.geom := ST_SetSRID(ST_MakePoint(NEW.lng, NEW.lat), 4326)::geography;
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -109,6 +123,12 @@ CREATE POLICY "Allow public update pengepul"
   TO anon, authenticated
   USING (true)
   WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow public delete pengepul" ON public.pengepul;
+CREATE POLICY "Allow public delete pengepul"
+  ON public.pengepul FOR DELETE
+  TO anon, authenticated
+  USING (true);
 
 -- Policies untuk tabel `curah_hujan`
 DROP POLICY IF EXISTS "Allow public read curah_hujan" ON public.curah_hujan;

@@ -1256,3 +1256,25 @@ input[type='range'] {
     transition-duration: 0.01ms !important;
   }
 }
+
+.field-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.form-actions-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.insp-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.insp-actions button {
+  flex: 1;
+}
