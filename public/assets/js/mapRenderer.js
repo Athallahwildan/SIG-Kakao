@@ -294,7 +294,7 @@ export class MapRenderer {
       return `
         <div class="tt-title">${nama}</div>
         <div class="tt-row"><span>Luas Kakao:</span> <strong>${suit.luas_kakao_ha.toLocaleString('id-ID')} ha</strong></div>
-        <div class="tt-row"><span>Lereng / Elevasi:</span> ${suit.lereng_persen}% · ${suit.elevasi_mdpl} mdpl</div>
+        <div class="tt-row"><span>Produksi:</span> ${suit.produksi_ton.toLocaleString('id-ID')} ton/thn</div>
       `;
     }
     if (activeProduct === 'P2' && suit) {

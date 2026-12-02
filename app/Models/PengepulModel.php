@@ -6,20 +6,20 @@ namespace App\Models;
 use App\Config\Config;
 use App\Core\SupabaseClient;
 
-/**
- * PengepulModel.php
- * Mengelola operasi READ & INSERT titik pengepul kakao:
- * 1. Prioritas utama: Supabase PostgreSQL + PostGIS (tabel `pengepul`)
- * 2. Alternatif berkas: public/data/pengepul.geojson
- * 3. Fallback otomatis: FallbackDataModel + storage/local_pengepul.json (server-side)
- */
+
 class PengepulModel
 {
     private SupabaseClient $supabase;
+    private ?string $lastSupabaseError = null;
 
     public function __construct(?SupabaseClient $supabase = null)
     {
         $this->supabase = $supabase ?? new SupabaseClient();
+    }
+
+    public function getLastSupabaseError(): ?string
+    {
+        return $this->lastSupabaseError;
     }
 
     private function localStoreFile(): string
@@ -48,6 +48,11 @@ class PengepulModel
                     $records[] = $this->normalizeRow($row, $i, false);
                 }
                 return ['records' => $records, 'source' => 'supabase'];
+            }
+            if (!$res['ok']) {
+                $this->lastSupabaseError = ($res['error'] ?? 'HTTP ' . $res['status']) . ' (HTTP ' . $res['status'] . ')';
+            } elseif (is_array($res['data']) && count($res['data']) === 0) {
+                $this->lastSupabaseError = 'Tabel pengepul di Supabase kosong (0 baris).';
             }
         }
 
